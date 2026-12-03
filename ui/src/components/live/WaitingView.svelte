@@ -109,7 +109,7 @@
           <span class="cdot" style:background={c.ok ? "var(--win)" : "var(--text-disabled)"}></span>
           <span class="clabel">{c.label}</span>
           <div class="fill"></div>
-          <span class="cval" style:color={c.ok ? "var(--text-muted)" : "var(--text-3)"}>{c.value}</span>
+          <span class="cval" data-ellipsis style:color={c.ok ? "var(--text-muted)" : "var(--text-3)"} use:tip={c.value.length > 24 ? c.value : ""}>{c.value}</span>
         </div>
       {/each}
     </div>
@@ -286,6 +286,8 @@
   }
 
   .clabel {
+    flex: none;
+    white-space: nowrap;
     font: 600 13px/1 var(--font);
     color: var(--text);
   }
@@ -294,7 +296,12 @@
     flex: 1;
   }
 
+  /* A long client version ellipsizes (its full text is the tooltip) instead of wrapping the row onto two lines. */
   .cval {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     font: 500 10.5px/1 var(--font-mono);
     letter-spacing: 0.06em;
   }

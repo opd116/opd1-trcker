@@ -8,7 +8,7 @@
 //! - [`on_window_event`]: the title bar's × (`getCurrentWindow().close()`)
 //!   hides to the tray when the `tray` setting is on, else quits.
 //! - [`apply_settings`]: `tray` (also from `set_settings`).
-//! - [`set_glance`]: the 420px column and back.
+//! - [`set_glance`]: the 420×420 Glance square and back.
 //! - [`notify_saved_player`]: the Windows toast.
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -56,8 +56,8 @@ fn to_physical(logical: f64, scale: f64) -> u32 {
     (logical * scale).round() as u32
 }
 
-/// The Glance column for a window at `current`: [`GLANCE_WIDTH`] wide, its
-/// 420 logical px high like the approved prototype, its top-left kept.
+/// The Glance square for a window at `current`: [`GLANCE_WIDTH`] ×
+/// [`GLANCE_HEIGHT`] logical px like the approved prototype, its top-left kept.
 pub fn glance_geometry(current: Geometry, scale: f64) -> Geometry {
     Geometry {
         width: to_physical(GLANCE_WIDTH, scale),
@@ -96,9 +96,8 @@ fn pin_limits(w: &WebviewWindow, size: (f64, f64)) -> tauri::Result<()> {
 pub struct WindowFlags {
     /// The `tray` setting: × hides to the tray.
     close_to_tray: AtomicBool,
-    /// While Glance is on: the window it replaced, and whether it was
-    /// maximized.
-    glance: Mutex<Option<(Geometry, bool)>>,
+    /// While Glance is on: the window it replaced (its top-left is restored).
+    glance: Mutex<Option<Geometry>>,
 }
 
 impl Default for WindowFlags {
@@ -377,8 +376,8 @@ impl NoAutostart {
 
 /// Glance mode: a 420×420 window (on) or the normal window (off). On:
 /// the window's position is remembered and the window is pinned to exactly
-/// 420×420. Off: it returns to exactly 700×860 at the same place (R212). Asking for the mode it is already in
-/// changes nothing.
+/// 420×420. Off: it returns to exactly 700×860 at the same place (R212).
+/// Asking for the mode it is already in changes nothing.
 #[tauri::command]
 pub fn set_glance(on: bool, app: AppHandle) -> Result<(), String> {
     let window = main_window(&app).ok_or("no main window")?;
@@ -401,14 +400,14 @@ pub fn set_glance(on: bool, app: AppHandle) -> Result<(), String> {
             height: size.height,
         };
         let target = glance_geometry(current, scale);
-        *saved = Some((current, false));
+        *saved = Some(current);
         lift_limits(&window).map_err(err)?;
         window
             .set_size(PhysicalSize::new(target.width, target.height))
             .map_err(err)?;
         pin_limits(&window, (GLANCE_WIDTH, GLANCE_HEIGHT)).map_err(err)?;
     } else {
-        let Some((before, _)) = saved.take() else {
+        let Some(before) = saved.take() else {
             return Ok(());
         };
         let scale = window.scale_factor().map_err(err)?;

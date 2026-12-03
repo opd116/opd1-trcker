@@ -4,13 +4,23 @@
 
 Read `AGENTS.md`, `CLAUDE.md`, then the relevant user requirements and decisions. No agent plugin, external design folder or special handoff command is required.
 
-## Real-capture replay - 2026-12-03 (current state)
+## Compact adoption - 2026-12-03 (current state)
+
+- **Done (R217):** `feat/compact-redesign` (identical to the Drive copy `opd1-trcker-compact`) is merged into this branch's line with its history; the four docs conflicts kept both sides; the Drive-only profile button decision is R216 (deferred, next step).
+- **Fixed on the way:** Barlow Semi Condensed is latin-subset woff2 (was ~330 KB of TTF); Saira Condensed and plain Barlow (never rendered) are gone, so 8 font files instead of 13, ~133 KB; capability grants no maximize call; Glance state keeps only the geometry; v2 NavRail/TeamTable/PlayerRow/MatchHeader deleted (the tri-state contract test renders CompactPlayerRow now); Playwright defaults to 700x860 and `SIZES` are the Compact ones; local paths and session ids scrubbed from the docs; CLAUDE.md/AGENTS/README/ARCHITECTURE/compact-design describe Compact.
+- **Real data:** the replay bundles rendered at 700x860, 680x760 and Glance 420x420 with no page error or overflow; they exposed the lobby's Riot Client check wrapping on a real client version (fixed: the value ellipsizes with a tooltip).
+- **Independent review (5 dimensions + adversarial verify):** 7 confirmed and fixed: keyboard focus lost after a Records/Tools item, placeholder rows exposed as inert buttons, hidden agent line showing `—` instead of a skeleton while meta loads, Glance encounter tip showing raw `|`, ASCII re-fit on every painted cell, unused Barlow faces, stale compact-design status. Rejected claims are in the workflow journal, not repeated here.
+- **Verification (local, Linux):** cargo fmt/clippy `-D warnings`/test workspace green; svelte-check 0/0; Vitest 694 passed; Playwright 363 passed / 33 skipped (visual, CI-only); visual renders pixel-identical before/after the font changes except the About credit line, whose baseline the CI baselines job must regenerate.
+- **Known, not changed (approved design):** in Glance, pointing at a row opens its detail card under the grid, which shortens the rows by ~9px, so a small marker under a still pointer moves away and its tooltip needs a second mouse move.
+- **Next:** CI on the PR (checks + Windows installer + 33 Compact baselines), the user's Windows test of the installer, merge only on the user's word; then R216.
+
+## Real-capture replay - 2026-12-03
 
 - **Done:** the user's OPD1 Capture output (4 stages, 2026-12-03) is in `src-tauri/testdata/captures/2026-12-03/` as gzip bundles, anonymized per the user (R215: puuids, match/party/roster ids replaced, two letters added to names, friends' presences dropped, ranks/levels/stats kept). `pipeline_tests::replay` (`cargo test -p opd1-trcker replay -- --nocapture`) drives the real poller through menus → Deathmatch → Competitive In Game → Agent Select and prints the cards; see `docs/simulation.md`.
 - **Bug found and fixed by the replay:** with the level hidden, Riot's pregame/core-game answers carry the user's own `AccountLevel` as 0, so the self card showed `Lv —` in Agent Select and In Game (R100 says it always shows). `state.rs` now uses the stored level for the self card when the roster says 0; new test `own_hidden_level_zeroed_by_riot_in_game_shows_the_stored_level` (fails before, passes after).
 - **Capture gaps (not app bugs):** no party answer in Agent Select / In Game, no name-service answers for visible players, match-details only for each player's last two matches. A future capture tool version should save those.
-- **Rendered:** the replayed live states were rendered in the DEV UI behind a fake Tauri at 1280×800 and 1180×760 (no page errors, no overflow). The render script lives outside the repo.
-- **Next:** the user's Windows check of the own-level fix in a real match with the level hidden; then `feat/compact-redesign` as below.
+- **Rendered:** the replayed live states were rendered in the DEV UI behind a fake Tauri (v2 at 1280×800 / 1180×760 first, Compact sizes later) (no page errors, no overflow). The render script lives outside the repo.
+- **Next:** the user's Windows check of the own-level fix in a real match with the level hidden.
 
 ## Compact redesign branch notes - 2026-11-04 (merged into main 2026-12-03)
 

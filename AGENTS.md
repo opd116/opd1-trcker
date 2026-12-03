@@ -7,9 +7,9 @@ Read `CLAUDE.md` for product rules and `docs/handoff.md` for current status befo
 - Project name: **OPD1 TRCKER** (intentional spelling).
 - Final reviewed release: **v0.4.0** on `main` (2026-10-31). Names learned locally are shared across Riot accounts by PUUID while account-scoped data (history/My Stats/encounters/collection) follows the current session; see `CLAUDE.md` and `docs/handoff.md`.
 - Tauri 2 + Rust + Svelte 5 + Vite + SQLite. English UI; brief Gulf Arabic communication.
-- Current UI: Live, Saved, History, Comp, Skins, ASCII, Settings, About; profile drawer and History scoreboard.
-- Default 1280×800; minimum 1180×760; resizable; Glance 420px wide.
-- `docs/design-spec.md`, current Svelte/CSS and `ui/tests/baselines/` are the available design references. No external design folder or agent plugin is required.
+- Current UI: the Compact shell (R205, R217): Live · Records (History, Saved, Competitive) · Tools (Skins, ASCII) · Settings · About; profile drawer and History scoreboard.
+- Fixed 700×860 window, not resizable or maximizable (R212); Glance 420×420.
+- `docs/compact-design.md`, current Svelte/CSS and `ui/tests/baselines/compact/` are the available design references. No external design folder or agent plugin is required.
 - `docs/plan.md` is historical, not an executable backlog. No old branch ownership or machine-specific worktree paths apply.
 - Keep the app light. Protect hidden names, credentials and saved SQLite data. Do not add runtime dependencies without the user's approval.
 
@@ -28,7 +28,7 @@ npm --prefix ui run check
 (cd ui && npx playwright test)
 ```
 
-Playwright defaults to 1280×800; fit tests also cover the minimum size and Glance. Match its browser version to the pinned CI image; do not use old machine-specific browser symlink workarounds.
+Playwright defaults to the 700×860 window; fit tests also cover 680×760 and the 420×420 Glance. Match its browser version to the pinned CI image; do not use old machine-specific browser symlink workarounds.
 
 Linux Tauri builds require WebKitGTK 4.1, libsoup 3, librsvg, build-essential, pkg-config and OpenSSL development packages. Windows installer: `npx tauri build`. Browser UI development: `npm --prefix ui run dev`.
 

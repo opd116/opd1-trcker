@@ -602,12 +602,12 @@ describe("golden invariants the UI relies on", () => {
 
 // ── absent key -> skeleton, null -> — (R23), through the real live row ────────────
 describe("the live row reads the golden tri-state: an absent key is a skeleton, null is —", () => {
-  let PlayerRow: typeof import("../components/live/PlayerRow.svelte").default;
+  let CompactPlayerRow: typeof import("../components/live/CompactPlayerRow.svelte").default;
   let rowView: typeof import("./livev2").rowView;
   beforeAll(async () => {
     vi.stubGlobal("location", { search: "" });
     vi.stubGlobal("document", { documentElement: { style: { setProperty: vi.fn() } }, getElementById: () => ({ setAttribute: vi.fn() }) });
-    PlayerRow = (await import("../components/live/PlayerRow.svelte")).default;
+    CompactPlayerRow = (await import("../components/live/CompactPlayerRow.svelte")).default;
     rowView = (await import("./livev2")).rowView;
   });
   afterAll(() => vi.unstubAllGlobals());
@@ -624,7 +624,7 @@ describe("the live row reads the golden tri-state: an absent key is a skeleton, 
       selected: null,
       stage: "ingame",
     });
-    return render(PlayerRow, { props: { row, border: false } }).body.replace(/<!--.*?-->/g, "");
+    return render(CompactPlayerRow, { props: { row, card: list[i], peak: true, onopen: () => {} } }).body.replace(/<!--.*?-->/g, "");
   };
   const text = (h: string) => h.replace(/<[^>]+>/g, "");
   const skeletons = (h: string) => (h.match(/class="sk[ "]/g) ?? []).length;

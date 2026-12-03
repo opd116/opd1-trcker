@@ -14,6 +14,79 @@
   /** The keyboard cursor (cell), null until the canvas is used from the keyboard. */
   let cursor = $state<[number, number] | null>(null);
   let focused = $state(false);
+  let backdrop = $state<HTMLDivElement | null>(null);
+  let surface = $state<HTMLPreElement | null>(null);
+  let fittedPx = $state<number | null>(null);
+  const MIN_PX = 8;
+  const fontPx = $derived(Math.min(canvas.fontPx, fittedPx ?? canvas.fontPx));
+
+  // Fit the art to the frame by what the browser really lays out, not by a prediction. Measuring glyph advances at one
+  // size and scaling them linearly fails where a browser rounds advances to whole pixels per font size (Chromium on
+  // Linux without subpixel positioning): the real <pre> came out wider than predicted and was clipped (R213). A hidden
+  // twin of the <pre> is laid out at candidate sizes (a bigger font is never narrower) and a bisection keeps the largest
+  // size whose real width fits. Preserve the 8px art floor: unusually wide saved drawings still scroll, not clip.
+  $effect(() => {
+    const frame = backdrop;
+    const pre = surface;
+    const preferred = canvas.fontPx;
+    // Only the grid's size changes the art's laid-out width (one monospace face): painting a cell must not tear the
+    // observer down and re-run the bisection. The art itself is read when the fit runs (in a frame, untracked).
+    void canvas.W;
+    void canvas.H;
+    if (!frame || !pre) return;
+    let pending = 0;
+    let active = true;
+    const fit = () => {
+      pending = 0;
+      if (!active) return;
+      const style = getComputedStyle(frame);
+      const available = frame.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 2;
+      if (available <= 0) return;
+      const twin = document.createElement("pre");
+      twin.className = pre.className;
+      twin.setAttribute("aria-hidden", "true");
+      twin.textContent = canvas.out;
+      twin.style.cssText = "position:fixed;left:-100000px;top:0;visibility:hidden;pointer-events:none;";
+      document.body.append(twin);
+      let next: number;
+      try {
+        const widthAt = (px: number) => {
+          twin.style.fontSize = `${px}px`;
+          return twin.getBoundingClientRect().width;
+        };
+        if (widthAt(preferred) <= available) next = preferred;
+        else if (widthAt(MIN_PX) > available) next = MIN_PX;
+        else {
+          let lo = MIN_PX;
+          let hi = preferred;
+          for (let i = 0; i < 14 && hi - lo > 0.02; i++) {
+            const mid = (lo + hi) / 2;
+            if (widthAt(mid) <= available) lo = mid;
+            else hi = mid;
+          }
+          next = lo;
+        }
+      } finally {
+        twin.remove();
+      }
+      if (next !== fittedPx) fittedPx = next;
+    };
+    const schedule = () => {
+      if (active && !pending) pending = requestAnimationFrame(fit);
+    };
+    const observer = new ResizeObserver(schedule);
+    observer.observe(frame);
+    observer.observe(pre);
+    void document.fonts.ready.then(schedule);
+    document.fonts.addEventListener("loadingdone", schedule);
+    schedule();
+    return () => {
+      active = false;
+      cancelAnimationFrame(pending);
+      observer.disconnect();
+      document.fonts.removeEventListener("loadingdone", schedule);
+    };
+  });
 
   function paint(x: number, y: number) {
     const k = `${x},${y}`;
@@ -65,15 +138,16 @@
 
 <svelte:window onmouseup={up} />
 
-<div class="backdrop" role="presentation" onmouseup={up} onmouseleave={up}>
+<div class="backdrop" bind:this={backdrop} role="presentation" onmouseup={up} onmouseleave={up}>
   <!-- A drawing surface: the pointer and the keyboard both paint on it (role="application"). -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <pre
+    bind:this={surface}
     class="canvas"
     role="application"
     aria-label="ASCII art. Click and drag to draw on it. From the keyboard, arrow keys move the cursor and Space draws."
     tabindex="0"
-    style:font-size="{canvas.fontPx}px"
+    style:font-size="{fontPx}px"
     onmousedown={down}
     onmousemove={move}
     onkeydown={key}
@@ -92,10 +166,10 @@
     min-height: 0;
     border-radius: 12px;
     border: 1px solid var(--line);
-    background: var(--rail) radial-gradient(circle, #191b20 1px, transparent 1.2px) 0 0 / 16px 16px;
+    background: var(--rail);
     display: flex;
-    align-items: center;
-    justify-content: center;
+    align-items: safe center;
+    justify-content: safe center;
     overflow: auto;
     padding: 20px;
     user-select: none;
@@ -108,7 +182,7 @@
     font-family: "Cascadia Mono", Consolas, "DejaVu Sans Mono", Menlo, var(--font-mono);
     font-weight: 400;
     line-height: 1;
-    color: #e9e6ff;
+    color: var(--text);
     letter-spacing: 0;
     font-variant-ligatures: none;
     white-space: pre;
@@ -119,7 +193,6 @@
       linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
     background-size: 1ch 1em;
     outline: 1px solid var(--line-soft);
-    text-shadow: 0 0 24px rgba(157, 140, 255, 0.35);
   }
 
   .canvas:focus-visible {
@@ -132,7 +205,7 @@
     width: 1ch;
     height: 1em;
     outline: 1px solid var(--accent);
-    background: rgba(157, 140, 255, 0.25);
+    background: var(--accent-soft);
     pointer-events: none;
   }
 </style>

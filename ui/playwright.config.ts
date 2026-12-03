@@ -1,4 +1,4 @@
-// Playwright (spec §8.1): Chromium at 1280×800 (the v2 default window; the minimum is 1180×760), DPR 1, UTC, en-US, against the DEV demo feed.
+// Playwright: Chromium at 700×860 (the Compact window, one fixed size, R212), DPR 1, UTC, en-US, against the DEV demo feed.
 // The page clock is fixed by tests/harness.ts (2026-09-29T21:59:00Z). fit-v2.spec.ts reruns a few states at DPR 1.5
 // with test.use; there is no second project, so no two projects write the same baseline PNG.
 import { defineConfig } from "@playwright/test";
@@ -24,7 +24,7 @@ export default defineConfig({
   },
   use: {
     baseURL: "http://127.0.0.1:4173",
-    viewport: { width: 1280, height: 800 },
+    viewport: { width: 700, height: 860 },
     deviceScaleFactor: 1,
     timezoneId: "UTC",
     locale: "en-US",

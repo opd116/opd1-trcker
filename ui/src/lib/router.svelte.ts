@@ -241,7 +241,7 @@ export function go(screen: Screen): void {
 }
 
 // ── glance ───────────────────────────────────────────────────────────────────────
-/** Glance mode on/off: the UI flag, and the window (a 420px column, or back) through the backend's `set_glance`. */
+/** Glance mode on/off: the UI flag, and the window (the 420×420 square, or back) through the backend's `set_glance`. */
 export function setGlance(on: boolean): void {
   hideTip();
   router.glance = on;

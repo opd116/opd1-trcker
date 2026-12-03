@@ -87,10 +87,13 @@
     color: var(--text-muted);
   }
 
-  /* The dotted underline hangs below the clip box: widen what is painted, not the layout (as Name.svelte does). */
+  /* The dotted underline hangs below the clip box: widen what is painted, not the layout (as Name.svelte does).
+     A fixed 1px thickness keeps offset + thickness inside the 6px clip margin; the font's automatic thickness could
+     round up and let part of the dots fall outside it (an intermittent fit-v2 failure). */
   .rem {
     text-decoration: underline dotted var(--text-muted);
     text-underline-offset: 4px;
+    text-decoration-thickness: 1px;
     overflow: clip;
     overflow-clip-margin: 6px;
   }

@@ -1438,11 +1438,11 @@ Every ruling made while building OPD1 TRCKER, in number order (R1 to R176). Each
 
 ### R205 — Approved compact prototype replaces the v2 visual shell on a review branch
 
-- **What:** User authorization, 2026-11-03, after reading session `ses_e6488195fffd0EFwUj8p5Jtr8U` («تشغيل الواجهة التجريبية كنافذة تطبيق»). Preserve that prototype's current competition-roster identity rather than restarting the design. Bring it to the real app with no mock release data. Default 700×860, minimum 680×760; keep resizing and existing Glance/native controls. Lift the near-black canvas slightly; retain subdued alternate rows, red ownership/actions and semantic party/rank colors. Replace the own-rank chrome item with no duplicate. Group History/Saved/Competitive under Records and Skins/ASCII under Tools; keep Settings reachable but intentionally without options for now. Rework every retained page and profile/scoreboard to fit. Live notes/game counts and visible smurf decoration stay absent; underlying data/functions remain.
+- **What:** User authorization, 2026-11-03, after reading session `ses_<id>` («تشغيل الواجهة التجريبية كنافذة تطبيق»). Preserve that prototype's current competition-roster identity rather than restarting the design. Bring it to the real app with no mock release data. Default 700×860, minimum 680×760; keep resizing and existing Glance/native controls. Lift the near-black canvas slightly; retain subdued alternate rows, red ownership/actions and semantic party/rank colors. Replace the own-rank chrome item with no duplicate. Group History/Saved/Competitive under Records and Skins/ASCII under Tools; keep Settings reachable but intentionally without options for now. Rework every retained page and profile/scoreboard to fit. Live notes/game counts and visible smurf decoration stay absent; underlying data/functions remain.
 - **Peak:** Reversible layered transition, icon plus three connected cells replacing the peak division numeral. Fill 1/2/3 for the peak's actual division (Radiant fills all three); this is NOT the current-to-peak gap. The old draft plan's gap interpretation was not adopted because it would mislabel the rank's division. Empty cells are off-white, filled cells use peak-family color, and the full rank/act/dates remain accessible in the tooltip. Current keeps its separate numeric peak-gap marker. Missing/loading peak data stays missing/loading, never a fabricated peak. Respect OS reduced motion.
 - **Why:** Explicit current user request supersedes older visual-only/no-main-integration restrictions and R189/R190 visual geometry. Account/privacy/DB/read-only Riot rules and release guards still apply. Settings persistence/backend defaults are not deleted merely because its UI is postponed.
 - **Cost:** Existing v2 screenshots are historical and are not automatically regenerated to bless a new design. Functional/fit tests must migrate to the new DOM and sizes. This is a review branch, not a release; no merge, tag, installer install, or production-data reset. Immutable prototype restore points remain untouched.
-- **Status:** active, implementation on `feat/compact-redesign`; final review/merge remains the user's decision.
+- **Status:** active; its window geometry (680×760 minimum, resizing) is superseded by R212. Brought into main on 2026-12-03 by R217.
 
 ### R206 — Remove always-on-top; label Peak and point its gap toward Current
 
@@ -1501,10 +1501,10 @@ Every ruling made while building OPD1 TRCKER, in number order (R1 to R176). Each
     - Standardize section headings across profile components (`Encounters`, `Mates`, `RecentTable`, `Maps`) using unified `.mlabel` placement, typography, and spacing.
     - Compact half-width sections render side-by-side at normal widths with narrow-container (<600px) single-column fallback preserving focus across resize without node remounting.
     - RecentTable map area retains at least 48px headroom with no clipped descenders.
-  - **Windows NSIS Review Installer Authorization:** User authorizes building a review installer (`OPD1-TRCKER-<version>-compact-review-<shortsha>-setup.exe`) delivered directly to the Desktop (`C:\Users\Administrator\Desktop`) with production packaging limits (<= 10 MiB, no DEV fixtures, no CDN fonts, SHA-256 verified, unsigned, no auto-install/execution) alongside a 10-section English review report and Arabic conclusion.
+  - **Windows NSIS Review Installer Authorization:** User authorizes building a review installer (`OPD1-TRCKER-<version>-compact-review-<shortsha>-setup.exe`) delivered directly to the Desktop (`<local>\Desktop`) with production packaging limits (<= 10 MiB, no DEV fixtures, no CDN fonts, SHA-256 verified, unsigned, no auto-install/execution) alongside a 10-section English review report and Arabic conclusion.
 - **Supersedes:** R209 metric palette and thresholds, internal Recent matches scrolling/340px cap and grid spacing gaps, and the previous prohibition on building a review installer.
 - **Preserves:** Privacy rules (hidden player name handling, PUUID keys, no live name-service calls), calculation scopes (Live KD/HS last 5 Competitive, Profile KD/HS last 20 current-act Competitive, WR/Record full current-act), Party rules (solid frames, connectors, arrows, distinct group colors), window geometry (700×860 default, 680×760 minimum, Glance 420×420, DPR 1.5 remembered underline repair), and strict merge prohibition (no merge to main, no push to main, no auto-merge; review branch only).
-- **Status:** active, implementation on `feat/compact-redesign`; review installer delivered to Desktop for inspection, no merge authorized.
+- **Status:** active; the "680×760 minimum" under Preserves is superseded by R212 (fixed 700×860). Brought into main on 2026-12-03 by R217.
 
 ### R211 — Compact design approval and active visual-reference migration
 
@@ -1514,7 +1514,7 @@ Every ruling made while building OPD1 TRCKER, in number order (R1 to R176). Each
 - **Quality gate:** Keep functional/privacy/data tests and the screenshot tolerance unchanged. Verify all rendered images and intended no-image-page content. Required missing Compact references fail CI. Render new references only with the pinned Playwright image and retain exact source provenance; verify the final commit again after committing those references.
 - **Platform:** Windows is the application target. Linux-hosted CI is a verification tool, not promised Linux VALORANT support; Windows installer/Rust coverage and real Windows/Riot manual acceptance remain distinct.
 - **Supersedes:** The prohibition on establishing approved new Compact visual references and the old v2 images' role as the current visual gate. All unrelated R210 constraints, no-merge/no-install/version rules and protections against weakened tests remain active.
-- **Status:** authorized; migration and exact-candidate validation in progress. No merge or automatic installation authorized.
+- **Status:** active; the migration is done and was brought into main on 2026-12-03 by R217.
 
 ### R212 — Fixed window size
 
@@ -1554,6 +1554,13 @@ Every ruling made while building OPD1 TRCKER, in number order (R1 to R176). Each
 - **Finding:** the replay showed Riot sends the user's own `AccountLevel` as 0 in Agent Select and In Game when the level is hidden; the self card now falls back to the stored level (R100).
 - **Status:** active
 
+### R217 - Compact is the app's design
+
+- **What:** User decision, 2026-12-03: the Compact design (the Drive copy `opd1-trcker-compact`, identical to branch `feat/compact-redesign`) replaces v2 in the shipped app, "moved excellently", with its bugs and tests fixed. The branch is merged into main's line with its history. Fixes made on the way: Barlow Semi Condensed ships as latin-subset woff2 (it was three full TrueType files) and the unused Saira Condensed faces are gone; the window capability no longer grants any maximize call; the v2 NavRail, TeamTable, PlayerRow and MatchHeader components are removed; local paths and session ids are removed from the docs (R214); Playwright's default viewport is the 700×860 window.
+- **Why:** the user approved Compact (R211) and wants it as the product, not a review branch.
+- **Cost:** the v2 screens are history only; root-level v2 baselines stay as history and are never restored.
+- **Status:** active. The deferred R216 button is the next, separate step.
+
 ## User decisions index
 
 Each row is a dated block of `docs/requirements-raw.md`, in file order. That file is the source of truth for the user's wishes; never reword it, only append supersession markers.
@@ -1579,4 +1586,4 @@ Each row is a dated block of `docs/requirements-raw.md`, in file order. That fil
 | 2026-11-06 | `2026-11-06 — طلب معلومات أكثر في ملف اللاعب (R216، مؤجل)` | A `Request more information` button instead of loading a Live profile's 20 matches automatically (R216); deferred on 2026-12-03 until after the Compact move. |
 | 2026-12-03 | `2026-12-03 — تنظيف الفروع والـ PRs` | The repo stays public (R214, supersedes "private repo only"); merged branches are removed, the two old design drafts (PR #1, #2) closed, PR #13 fixed and merged, PR #12 closed as its duplicate; `feat/compact-redesign` waits for the user's Windows test. |
 | 2026-12-03 | `2026-12-03 — بيانات حقيقية للاختبار` | The user's real captures are added as test data with names lightly changed (two letters added), ranks/levels kept (R215); the tracker is replayed through every stage on them. |
-| 2026-12-03 | `2026-12-03 — اعتماد Compact كتصميم البرنامج` | The Compact design (Drive copy = branch `feat/compact-redesign`) replaces v2 in the app; moved with its fixes and tests; R216 later as its own step. |
+| 2026-12-03 | `2026-12-03 — اعتماد Compact كتصميم البرنامج` | The Compact design (Drive copy = branch `feat/compact-redesign`) replaces v2 in the app; moved with its fixes and tests (R217); R216 later as its own step. |

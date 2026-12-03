@@ -9,7 +9,7 @@ The name is spelled `OPD1 TRCKER` on purpose. Never "correct" it to TRACKER.
 - Asset lookup table: `docs/refs/valorant-api-assets.md`
 - Historical implementation plan (not a current task list): `docs/plan.md`
 - Current session status and known failures: `docs/handoff.md`
-- Available visual references: current `ui/src/` Svelte/CSS and `ui/tests/baselines/`. The original external design handoff is not part of a fresh checkout and is no longer a required dependency (user, 2026-10-29). The approved compact prototype is the current shell (R205, user 2026-11-03; see `docs/compact-design.md`); the v2 sections of `docs/design-spec.md` and the existing `ui/tests/baselines/` are historical references, not goldens to restore or regenerate. Ask for a new reference only when the requested visual change actually needs one.
+- Available visual references: current `ui/src/` Svelte/CSS and `ui/tests/baselines/compact/` (R211). The original external design handoff is not part of a fresh checkout and is no longer a required dependency (user, 2026-10-29). The approved compact prototype is the current shell (R205, user 2026-11-03; see `docs/compact-design.md`); the v2 sections of `docs/design-spec.md` and the root-level v2 PNGs in `ui/tests/baselines/` are historical references, not goldens to restore or regenerate. Ask for a new reference only when the requested visual change actually needs one.
 - Precedence: newer dated user decisions in `docs/requirements-raw.md` beat older rules. Read the relevant ruling in `docs/DECISIONS.md`; historical plans do not override current instructions. Keep these rules updated when a decision changes.
 - Build spec: `docs/compact-design.md` (R205) for the current shell; the v2 sections of `docs/design-spec.md` and the existing regression baselines are historical, not approved goldens. Older v8 sections describe history, not instructions to restore the old UI. Preserve Hidden names, Smart data and Hard limits when changing visuals.
 
@@ -24,6 +24,11 @@ The name is spelled `OPD1 TRCKER` on purpose. Never "correct" it to TRACKER.
 | R210 | 2026-11-04 | active | Exact 6 metric colors & 5 continuous threshold arrays; Profile single vertical scroll (no 340px cap/scroll in RecentTable); measured layout in ProfileDrawer (no grid gaps, exact 12–20px Mates-to-Maps gap, deterministic left/right placement); unified .mlabel headings; review NSIS installer authorized (no auto-install/merge) |
 | R211 | 2026-11-04 | active | User approved the full Compact design; migrate active visual references to baselines/compact at both normal sizes and square Glance, retaining v2 history and unchanged quality gates; Windows remains the app target |
 | R212 | 2026-11-04 | active | Fixed window: exactly 700×860 normal and 420×420 Glance, not resizable or maximizable; Maximize button removed (supersedes R205's 680×760 minimum and resizable/maximizable) |
+| R213 | 2026-11-04 | active | ASCII fits by its real laid-out width (hidden twin, bisected font size, 8px floor) |
+| R214 | 2026-12-03 | active | The GitHub repo is public; nothing secret, no real logs or personal paths |
+| R215 | 2026-12-03 | active | Anonymized real captures under `src-tauri/testdata/captures/` replayed by `pipeline_tests::replay` |
+| R216 | 2026-11-06 | deferred | Profile `Request more information` button instead of auto-loading 20 matches; next, separate step |
+| R217 | 2026-12-03 | active | Compact is the app's design on main (replaces v2), with its fixes and tests |
 
 
 ## Working with the user
@@ -85,7 +90,7 @@ The name is spelled `OPD1 TRCKER` on purpose. Never "correct" it to TRACKER.
 
 **Card indicators** (one meaning, one look, each explained by a tooltip; no visible legend):
 - Outline around the card = the user's own card.
-- Coloured right-edge stripe + party tab = detected party (dashed/outlined = likely, solid/filled = confirmed). Tooltip `Party · likely` / `Party · confirmed`.
+- Solid left party spine with small arrows into the portraits + party-coloured portrait frame = detected party (R208, R209: solid for likely and confirmed alike). Tooltip `Party · likely` / `Party · confirmed`.
 - ⟲ + count = past competitive matches with the user (see Encounters).
 - Eye-off icon + dotted-underlined name + tag = hidden player's name remembered by the DB, from any source (R145). The tooltip names the source: `Hidden name · known from your match` or `Hidden name · known from a past match`, each + map · date; `Hidden name · seen before` + date only.
 - Eye-off icon + italic agent name = hidden name. Tooltip `Hidden name`.
@@ -109,7 +114,7 @@ The name is spelled `OPD1 TRCKER` on purpose. Never "correct" it to TRACKER.
 7. Win rate by weekday and by time of day
 8. Auto insights (best/worst map, time of day, weekday vs weekend, RR economy, last 7 days)
 
-Match History, Settings (empty for now), Saved players with notes, Skins, ASCII and About are built and being reworked for the compact shell (R189, R205).
+Match History, Settings (empty for now), Saved players with notes, Skins, ASCII and About are built in the compact shell (R189, R205, R217).
 
 ## Design rules
 
@@ -157,17 +162,17 @@ Match History, Settings (empty for now), Saved players with notes, Skins, ASCII 
 - Two players whose **most recent** match is the same match on the same team are a **likely party**. In Deathmatch there are no teams, so "same match" is enough.
 - They're a **confirmed party** if both of their last 2 matches are shared, **or** if match-details gives both the same `partyId` in their shared most recent match. With a matching `partyId`, one shared game is enough.
 - Link transitively: A–B plus B–C means A–B–C.
-- Display is a per-group color stripe on the card: dashed for likely, solid for confirmed. No text.
+- Display is a per-group colour spine with arrows into the portraits (R208), solid whether likely or confirmed (R209); confidence lives in the tooltip. No text.
 - The user's own party comes directly from the client.
 - Players on opposite teams in the current match are never linked.
-- Marks come only from history synced in this session; a stripe may appear a few seconds after the card.
+- Marks come only from history synced in this session; a party spine may appear a few seconds after the card.
 - Each group has its own colour across the screen. The design has 2 party colours; extend to 4 per accent (max real groups: 2 ally + 2 enemy, since the user's own party is excluded), distinct from W/L colours and the accent.
 
 **Encounters:**
 - Count every past **competitive** match shared with the user, with or against (user 2026-09-30, R156). Deathmatch and other queues do not count; party detection still uses any mode.
 - The card shows ⟲ + count only when the count is above 0. Hover: `N with · M against`.
 - Player Details lists shared matches as the design shows them (map, date, side, both players' agent + rank), with the result from the user's side under the header `Your result`. Clicking a row opens Match Details.
-- **The user and their own party members get no party stripe and no encounter badge.**
+- **The user and their own party members get no party spine and no encounter badge.**
 
 ## Riot local API essentials
 

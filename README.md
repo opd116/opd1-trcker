@@ -6,7 +6,7 @@ The name is spelled `OPD1 TRCKER` on purpose.
 
 ## Historical screenshots
 
-These images show the earlier UI. For the implemented v2 screens, see `ui/src/screens/` and current regression images in `ui/tests/baselines/`.
+These images show the earlier UI. For the current Compact screens, see `ui/src/screens/` and the regression images in `ui/tests/baselines/compact/`.
 
 ### Earlier release
 
@@ -24,7 +24,7 @@ These images show the earlier UI. For the implemented v2 screens, see `ui/src/sc
 - Match History and scoreboards, Competitive stats, skins collection and ASCII studio.
 - Settings, tray behavior, launch with Windows and saved-player notifications.
 - Local SQLite history and cached assets; Riot requests run in Rust, not the UI.
-- English UI, resizable 1280×800 window (minimum 1180×760), locally bundled fonts.
+- English UI, fixed 700×860 window with a 420×420 Glance mode, locally bundled fonts.
 
 ## Starting an AI coding session
 
@@ -57,7 +57,7 @@ npm --prefix ui run build    # the Rust crate needs ui/dist to exist
 cargo test -p opd1-core -p opd1-riot -p opd1-trcker
 npm --prefix ui run test
 npm --prefix ui run check
-(cd ui && npx playwright test)   # layout, tooltip and navigation checks at 1280×800, with additional size coverage (also run by CI on Linux)
+(cd ui && npx playwright test)   # layout, tooltip and navigation checks at 700×860, with 680×760 and Glance coverage (also run by CI on Linux)
 ```
 
 Anything that talks to the real Riot client can only be verified on Windows with VALORANT installed. Press Ctrl+Shift+L in the app to copy its log. Ctrl+Shift+D writes the redacted raw Riot answers to a folder, and that dump now includes `log.txt` and the error body of each failed call.

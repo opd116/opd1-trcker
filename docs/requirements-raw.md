@@ -308,10 +308,10 @@ User rejected the new colors and party treatment. Return to the old black/gray p
 
 ### 3. ترخيص حزمة المراجعة والتقرير المستقل (Installer & Review Report)
 - يُرخص بناء حزمة مراجعة NSIS لنظام Windows وتسليمها إلى سطح المكتب باسم:
-  `C:\Users\Administrator\Desktop\OPD1-TRCKER-<version>-compact-review-<shortsha>-setup.exe`
+  `<local>\Desktop\OPD1-TRCKER-<version>-compact-review-<shortsha>-setup.exe`
 - قيود الحزمة: حجم أقل من أو يساوي 10 ميغابايت (10 MiB)، خالية تمامًا من بيانات التطوير (DEV fixtures) أو خطوط شبكات CDN، مطابقة الهاش والحجم بدقة.
 - منع التثبيت التلقائي أو التشغيل التلقائي للمثبت بتاتًا؛ المثبت مخصص للمراجعة اليدوية للمستخدم فقط.
-- إعداد تقرير مراجعة إنجليزي شامل من 10 أقسام على سطح المكتب (`C:\Users\Administrator\Desktop\OPD1-TRCKER-compact-review-<shortsha>.md`) وتلخيص عربي ختامي.
+- إعداد تقرير مراجعة إنجليزي شامل من 10 أقسام على سطح المكتب (`<local>\Desktop\OPD1-TRCKER-compact-review-<shortsha>.md`) وتلخيص عربي ختامي.
 
 ### 4. الإلغاء والاحتفاظ والقيود الصارمة (Supersessions & Boundaries)
 - يلغي هذا القرار ويحل محل: لوحة ألوان وحدود R209، والتمرير الداخلي والحد 340px وفراغات الشبكة في Recent matches، والحظر السابق على بناء حزمة المثبت للمراجعة.

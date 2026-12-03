@@ -1,6 +1,6 @@
 // The v2 profile drawer (design TrackerApp.dc.html 949–1128) against the DEV demo feed: the dialog's name and focus,
 // Escape order (note popover first, then the drawer), focus return, the save + note flow, the self / other variants,
-// the hidden and empty edge scenes, and the encounter → scoreboard hand-off. 1280×800 (playwright.config.ts).
+// the hidden and empty edge scenes, and the encounter → scoreboard hand-off. 700×860 (playwright.config.ts).
 import { expect, test, type Page } from "@playwright/test";
 import { PUUID } from "../src/lib/demo/cdv8";
 import { checkText } from "./checks";

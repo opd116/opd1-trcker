@@ -133,7 +133,7 @@ export const SIDEWAYS_SCROLLERS = [".backdrop"];
 
 /**
  * Nothing scrolls sideways (SIDEWAYS_SCROLLERS aside): no element that can scroll horizontally has content wider than
- * itself. With `noScroll` nothing scrolls vertically either (the Live board at the design's 1280×800 baseline).
+ * itself. With `noScroll` nothing scrolls vertically either (the Live board at the Compact 700×860 window).
  */
 export async function checkScrolling(page: Page, noScroll = false): Promise<string[]> {
   return page.evaluate(

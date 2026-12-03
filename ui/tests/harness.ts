@@ -16,18 +16,13 @@ export type Font = (typeof FONTS)[number];
 export const ACCENT = "#d63743";
 
 /** Frozen v2 screenshot viewports; do not silently resize unapproved historical baselines. */
+/** The Compact window (R205, R212): the fixed 700×860, the 680×760 still rendered for safety, and the 420×420 Glance. */
 export const SIZES = {
-  default: { width: 1280, height: 800 },
-  min: { width: 1180, height: 760 },
-  glance: { width: 420, height: 800 },
-} as const;
-
-/** Approved compact window; legacy SIZES stays frozen for the pending visual baseline review. */
-export const COMPACT_SIZES = {
   default: { width: 700, height: 860 },
   min: { width: 680, height: 760 },
   glance: { width: 420, height: 420 },
 } as const;
+export const COMPACT_SIZES = SIZES;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const UI_DIR = dirname(HERE);

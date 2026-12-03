@@ -35,7 +35,7 @@ The name is spelled `OPD1 TRCKER` on purpose. Never "correct" it to TRACKER.
 
 ## Build and distribution
 
-- **GitHub:** the repo is public (R214, user 2026-12-03, supersedes "private repo only"). Never commit secrets, tokens, real logs or personal match data. No auto-updater.
+- **GitHub:** the repo is public (R214, user 2026-12-03, supersedes "private repo only"). Never commit secrets, tokens, real logs or personal match data. The one exception is the anonymized capture bundles under `src-tauri/testdata/captures/` (R215): every puuid, match and party id replaced, two letters added to every name. No auto-updater.
 - **GitHub Actions** (`windows-latest`) builds the NSIS `Setup.exe` as a workflow artifact. The user downloads it and sends it to friends manually.
 - **The installer must remove the previous version's program files, settings, and image cache.** It must NOT delete the SQLite DB. DB schema changes go through versioned, automatic migrations (`PRAGMA user_version`).
 - DB schema: every change is a new versioned migration appended to `MIGRATIONS` (`PRAGMA user_version`); existing migrations are frozen, migration 1 included (R89, 2026-09-29). No self-heal code, no in-place edits.

@@ -15,11 +15,16 @@ cargo test -p opd1-core -p opd1-riot -p opd1-trcker
 
 Named filters:
 
+- `cargo test -p opd1-trcker -- simulation` — the full offline match
+  lifecycle (`pipeline_tests::simulation`): Disconnected → Lobby → Agent
+  Select → In Game → Match End → Lobby with ten players, hidden names and
+  SQLite persistence.
 - `cargo test -p opd1-trcker collection` — skins collection path.
 - `cargo test -p opd1-trcker names` — hidden-name memory.
 - `cargo test -p opd1-trcker account` — account switch.
 - `cargo test -p opd1-riot endpoints` — endpoint decoding.
-- `cargo test -p opd1-riot tolerant` — tolerant decoding.
+- `cargo test -p opd1-riot --test tolerant_decoding` — tolerant decoding
+  (`crates/riot/tests/tolerant_decoding.rs`).
 
 UI checks:
 
@@ -37,7 +42,9 @@ cd ui && npx playwright test
 
 ## Scenario coverage
 
-- `lobby`, `agent-select`, `ingame`, `match-end`: `pipeline_tests::status`.
+- Full lifecycle (`lobby` → `agent-select` → `ingame` → `match-end`):
+  `pipeline_tests::simulation`. Single-stage status checks:
+  `pipeline_tests::status`.
 - `account-switch`: `pipeline_tests::account` plus UI account-switch specs.
 - `skins-full`, `skins-failure`: `v2::collection` tests.
 - `hidden-player`: `pipeline_tests::names_fill` and `name_stability`.

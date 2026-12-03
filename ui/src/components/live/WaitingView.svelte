@@ -469,7 +469,7 @@
     color: var(--text-muted);
   }
 
-  /* The dotted underline hangs below the clipped box: widen the paint clip (as PlayerRow does). */
+  /* The dotted underline hangs below the clipped box: widen the paint clip (as the live roster rows do). */
   .m-n.remembered {
     text-decoration: underline dotted var(--text-faint);
     text-underline-offset: 3px;

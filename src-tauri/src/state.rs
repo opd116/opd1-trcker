@@ -882,14 +882,23 @@ impl LiveModel {
             Field::Loading
         };
 
+        // R100/R215: with the level hidden, Agent Select and In Game send the
+        // user's own entry as level 0 (seen in the user's real capture); the
+        // level stored from the lobby or an earlier stage stands in.
+        let account_level = match &slot.db.row {
+            Some(row) if is_self && r.account_level == 0 => {
+                u32::try_from(row.account_level).unwrap_or(0)
+            }
+            _ => r.account_level,
+        };
         let mut card = build_card(BuildCardInput {
             identity: Identity {
                 puuid: r.puuid.clone(),
                 incognito,
                 // R100: a hidden level shows for the user's own card only;
                 // an unknown level (0) is `—` for everyone.
-                hide_account_level: (r.hide_account_level && !is_self) || r.account_level == 0,
-                account_level: r.account_level,
+                hide_account_level: (r.hide_account_level && !is_self) || account_level == 0,
+                account_level,
                 card_id: r.card_id.clone(),
                 character_id: r.character_id.clone(),
                 character_selection_state: r.selection_state.clone(),

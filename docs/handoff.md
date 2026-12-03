@@ -4,7 +4,15 @@
 
 Read `AGENTS.md`, `CLAUDE.md`, then the relevant user requirements and decisions. No agent plugin, external design folder or special handoff command is required.
 
-## Repo cleanup - 2026-12-03 (current state)
+## Real-capture replay - 2026-12-03 (current state)
+
+- **Done:** the user's OPD1 Capture output (4 stages, 2026-12-03) is in `src-tauri/testdata/captures/2026-12-03/` as gzip bundles, anonymized per the user (R215: puuids, match/party/roster ids replaced, two letters added to names, friends' presences dropped, ranks/levels/stats kept). `pipeline_tests::replay` (`cargo test -p opd1-trcker replay -- --nocapture`) drives the real poller through menus → Deathmatch → Competitive In Game → Agent Select and prints the cards; see `docs/simulation.md`.
+- **Bug found and fixed by the replay:** with the level hidden, Riot's pregame/core-game answers carry the user's own `AccountLevel` as 0, so the self card showed `Lv —` in Agent Select and In Game (R100 says it always shows). `state.rs` now uses the stored level for the self card when the roster says 0; new test `own_hidden_level_zeroed_by_riot_in_game_shows_the_stored_level` (fails before, passes after).
+- **Capture gaps (not app bugs):** no party answer in Agent Select / In Game, no name-service answers for visible players, match-details only for each player's last two matches. A future capture tool version should save those.
+- **Rendered:** the replayed live states were rendered in the DEV UI behind a fake Tauri at 1280×800 and 1180×760 (no page errors, no overflow). The render script lives outside the repo.
+- **Next:** the user's Windows check of the own-level fix in a real match with the level hidden; then `feat/compact-redesign` as below.
+
+## Repo cleanup - 2026-12-03
 
 - **Branches:** `main` is the only finished line. The one open work branch is `feat/compact-redesign` (head `39cb821`, 9 commits ahead of main, 0 behind, CI green on dispatch run 41815629509). It holds the user-approved Compact redesign (R205-R213, only on that branch). The user has not yet tested it on Windows; it waits for their go-ahead before a PR and merge. After merge, still to do on it: ship the three Barlow Semi Condensed fonts as latin-subset woff2 (they are full .ttf), add the font to `THIRD-PARTY-NOTICES.md`, give R212/R213 full DECISIONS/requirements entries, and trim its handoff (it contains Windows-local paths, now public).
 - **PRs:** #13 (50-skin collection scale test + `docs/simulation.md`) was brought up to date with main (conflict in `src-tauri/src/v2/collection.rs` resolved by keeping both test sets; the doc now names `pipeline_tests::simulation` as the full-lifecycle harness) and merged. #12 (duplicate of #13's first commit) and the two superseded design drafts #1 and #2 are closed. The user's 2026-10-15..19 design wording from #2 is archived verbatim in `docs/requirements-raw.md`.

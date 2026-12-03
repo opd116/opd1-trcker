@@ -1041,6 +1041,25 @@ async fn own_hidden_level_shows_on_the_closed_card() {
     );
 }
 
+/// R215: with the level hidden, Riot's Agent Select and In Game answers carry
+/// the user's own entry as `AccountLevel: 0` (the user's real capture). The
+/// self card still shows the level stored from the lobby.
+#[tokio::test]
+async fn own_hidden_level_zeroed_by_riot_in_game_shows_the_stored_level() {
+    let h = harness().await;
+    save_hidden_self(&h.st).await;
+    let mut slot = slot_for(&h.st, ME, true).await;
+    slot.roster.hide_account_level = true;
+    slot.roster.account_level = 0;
+    {
+        let mut live = lock(&h.st.live);
+        live.stage = Stage::Ingame;
+        live.slots = vec![slot];
+    }
+    h.st.publish();
+    assert_eq!(card_json(&h.st, ME)["level"], json!(87));
+}
+
 #[tokio::test]
 async fn own_hidden_level_shows_in_own_off_screen_details() {
     let h = harness().await;
@@ -1435,3 +1454,8 @@ mod resource_soak;
 /// Deterministic offline Riot simulation harness covering the full match lifecycle.
 #[cfg(test)]
 pub(crate) mod simulation;
+
+/// R215: the user's real captured Riot answers (lightly anonymized), replayed
+/// through every stage (their own file; same harness).
+#[cfg(test)]
+mod replay;

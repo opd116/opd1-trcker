@@ -49,6 +49,35 @@ cd ui && npx playwright test
 - `skins-full`, `skins-failure`: `v2::collection` tests.
 - `hidden-player`: `pipeline_tests::names_fill` and `name_stability`.
 
+## Replay of the user's real capture (R215)
+
+`src-tauri/testdata/captures/2026-12-03/` holds four stages the user captured
+on their PC with the OPD1 Capture tool: `1-menus`, `2-deathmatch`,
+`3-competitive` (In Game) and `4-agentselect`. Each `.json.gz` is
+`{"meta": …, "files": {"<name>.json": <Riot's answer>}}`. Before commit every
+player puuid, match id, party id and Premier roster id was replaced with a
+stand-in (the user's own puuid is the harness's `ME`) and two letters were
+added to every Riot name; ranks, levels, stats and agents are as captured.
+Friends' presences were dropped.
+
+```bash
+cargo test -p opd1-trcker replay -- --nocapture
+```
+
+`pipeline_tests::replay` serves those answers from the mock client and drives
+the real poller through the four stages. It prints one line per card and
+checks: stage, roster size, the user's own name and level on every stage,
+no incognito name shown, nothing left loading, and R150 (no incognito puuid
+sent to name-service). `OPD1_REPLAY_OUT=<dir>` also writes each stage's live
+state (`<stage>.live.json`, the UI's wire format) for rendering in the UI.
+
+What the capture does not hold, so the replay shows less than the real app
+would: the party answer in Agent Select / In Game (the duo shows a ⟲ badge
+instead of being the user's party), name-service answers for visible players
+(their name shows `—`), and match-details beyond each player's last two
+matches (K/D, HS% and last-5 use fewer matches). A future capture tool
+version should save those calls too.
+
 ## Isolation
 
 All tests use in-memory SQLite (`:memory:`) or temp dirs, wiremock servers,

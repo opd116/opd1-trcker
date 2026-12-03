@@ -4,7 +4,8 @@
   let menu = $state<'records' | 'tools' | null>(null);
   let records: HTMLButtonElement;
   let tools: HTMLButtonElement;
-  function select(screen: Screen) { menu = null; go(screen); }
+  /** A menu item closes its menu, which removes the focused item: focus goes back to that menu's trigger. */
+  function select(screen: Screen) { const t = menu === 'records' ? records : menu === 'tools' ? tools : null; menu = null; go(screen); t?.focus(); }
   function dismiss(e: KeyboardEvent) {
     if (e.key === 'Escape' && menu) { e.preventDefault(); const old = menu; menu = null; (old === 'records' ? records : tools)?.focus(); }
   }

@@ -29,7 +29,10 @@
     const frame = backdrop;
     const pre = surface;
     const preferred = canvas.fontPx;
-    const art = canvas.out;
+    // Only the grid's size changes the art's laid-out width (one monospace face): painting a cell must not tear the
+    // observer down and re-run the bisection. The art itself is read when the fit runs (in a frame, untracked).
+    void canvas.W;
+    void canvas.H;
     if (!frame || !pre) return;
     let pending = 0;
     let active = true;
@@ -42,7 +45,7 @@
       const twin = document.createElement("pre");
       twin.className = pre.className;
       twin.setAttribute("aria-hidden", "true");
-      twin.textContent = art;
+      twin.textContent = canvas.out;
       twin.style.cssText = "position:fixed;left:-100000px;top:0;visibility:hidden;pointer-events:none;";
       document.body.append(twin);
       let next: number;

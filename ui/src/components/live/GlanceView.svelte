@@ -88,7 +88,7 @@
                 <span class="markers">
                   {#if r.saved}<svg class="saved" width="11" height="13" viewBox="0 0 10 12" use:tip={r.note ? `Saved by you\n${r.note}` : "Saved by you"} aria-label="Saved by you"><path d="M1 1h8v10L5 8.2 1 11z" fill="currentColor" /></svg>{/if}
                   {#if r.party}<span class="party" class:likely={!r.party.confirmed} style:--pc={r.party.color} use:tip={r.party.tip}></span>{/if}
-                  {#if r.met}<svg class="met" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" use:tip={r.met.tip} aria-label={r.met.aria}><path d="M2 5a6 6 0 1 1 0 6M2 1v4h4" /></svg>{/if}
+                  {#if r.met}<svg class="met" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" use:tip={{ kv: r.met.tip }} aria-label={r.met.aria}><path d="M2 5a6 6 0 1 1 0 6M2 1v4h4" /></svg>{/if}
                 </span>
               </div>
             {/each}

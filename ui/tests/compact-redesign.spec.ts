@@ -446,3 +446,52 @@ test('neither normal nor Glance shell exposes the removed always-on-top feature'
   await expect(page.locator('.bar .pin')).toHaveCount(0);
   await expect(page.locator('.glance-body [data-row]')).toHaveCount(10);
 });
+
+// ── review fixes (R217, 2026-12-03) ──
+test('a Records or Tools item chosen from the keyboard returns focus to its menu trigger', async ({ page }) => {
+  await openScene(page, 'ingame');
+  const nav = page.getByRole('navigation', { name: 'Screens' });
+  for (const [menu, item] of [['Records', 'History'], ['Tools', 'Skins']] as const) {
+    const trigger = nav.getByRole('button', { name: new RegExp(`^${menu}`) });
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    await nav.getByRole('button', { name: item, exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.nav-menu')).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  }
+});
+
+test('loading placeholder rows are hidden from assistive technology, not inert buttons', async ({ page }) => {
+  await openScene(page, 'ingame-loading');
+  const placeholders = page.locator('main .compact-player:not([data-row])');
+  expect(await placeholders.count()).toBeGreaterThan(0);
+  for (const el of await placeholders.all()) await expect(el).toHaveAttribute('aria-hidden', 'true');
+  await expect(page.getByRole('button', { name: 'Loading player' })).toHaveCount(0);
+});
+
+test('a hidden player\'s agent line is a skeleton, not —, while the asset tables load', async ({ page }) => {
+  await openScene(page, 'ingame-nometa');
+  const hidden = page.locator('main .compact-player[data-row]').filter({ has: page.locator('strong.hidden') });
+  expect(await hidden.count()).toBeGreaterThan(0);
+  for (const row of await hidden.all()) {
+    await expect(row.locator('.subline')).not.toContainText('—');
+    await expect(row.locator('.subline .sk')).toHaveCount(1);
+  }
+});
+
+test('the Glance encounter tooltip shows its with / against pairs, not raw separators', async ({ page }) => {
+  await page.setViewportSize({ width: 420, height: 420 });
+  await openScene(page, 'ingame', { glance: '1' }, { clock: 'manual' });
+  const met = page.locator('#app svg.met').first();
+  await expect(met).toBeVisible();
+  // Pointing at a row opens its detail card below the grid, which shortens the rows: point first, then at the marker.
+  await met.hover();
+  await page.clock.runFor(100);
+  await met.hover({ position: { x: 7, y: 7 } });
+  await page.clock.runFor(460);
+  const tip = page.locator('#tooltip');
+  await expect(tip).toHaveCount(1);
+  await expect(tip).toContainText('With you');
+  await expect(tip).not.toContainText('|');
+});

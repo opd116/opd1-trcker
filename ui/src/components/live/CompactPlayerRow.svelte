@@ -25,7 +25,7 @@
 {/snippet}
 
 <div class="compact-player" class:alternate class:self={row?.isSelf} class:selected={row?.selected}
-  role="button" tabindex={row ? 0 : -1} aria-label={row ? `${row.aria}${peak ? `. Peak ${emblem?.name ?? (card?.peak === undefined ? 'loading' : 'unavailable')}` : ''}` : 'Loading player'} data-row={row ? '1' : undefined}
+  role="button" tabindex={row ? 0 : -1} aria-hidden={row ? undefined : 'true'} aria-label={row ? `${row.aria}${peak ? `. Peak ${emblem?.name ?? (card?.peak === undefined ? 'loading' : 'unavailable')}` : ''}` : undefined} data-row={row ? '1' : undefined}
   onclick={(e) => { if (row) onopen(row.puuid, e.currentTarget); }} onkeydown={key}>
   <div class="party-gutter" style:--party={row?.party?.color}>
     {#if row?.party}<span class="party-link" class:to-top={row.party.top} class:to-bottom={row.party.bottom} use:tip={row.party.tip}></span>{/if}
@@ -44,7 +44,7 @@
         {#if row?.saved}<span class="saved" use:tip={'Saved by you'}><svg viewBox="0 0 10 12" aria-hidden="true"><path d="M1 1h8v10L5 8.2 1 11z"/></svg>Saved</span>{/if}
       </div>
       <div class="subline">
-        {#if row?.name.tag}<span class="tag">{row.name.tag}</span>{:else if row}<span use:tip={`Account level ${row.level ?? '—'}`}>{row.agent ?? '—'}</span>{/if}
+        {#if row?.name.tag}<span class="tag">{row.name.tag}</span>{:else if row}<span use:tip={`Account level ${row.level ?? '—'}`}>{#if row.agent === undefined}<Shimmer w={44} h={10}/>{:else}{row.agent}{/if}</span>{/if}
         {#if encounters}<span class="encounters" use:tip={{kv:row?.met?.tip ?? ''}} aria-label={row?.met?.aria}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 7a9 9 0 1 1-1 8M4 2v5h5"/><circle cx="12" cy="10" r="2.4"/><path d="M8 17a4 4 0 0 1 8 0"/></svg>{encounters}</span>{/if}
       </div>
     </div>

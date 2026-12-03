@@ -92,8 +92,8 @@ export const PALETTE = {
 export const PARTY_COLORS = ["#6fa8ff", "#f0c75e", "#e88fbf", "#9fd36b"] as const;
 
 /** The design's three families (bundled in app.css). */
-export const FONT_BODY = "'BarlowSemi', 'Barlow', system-ui, sans-serif";
-export const FONT_DISPLAY = "'BarlowSemi', 'Barlow', sans-serif";
+export const FONT_BODY = "'BarlowSemi', system-ui, sans-serif";
+export const FONT_DISPLAY = "'BarlowSemi', sans-serif";
 export const FONT_MONO = "'Geist Mono', monospace";
 
 const P = PALETTE;

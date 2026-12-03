@@ -1,6 +1,6 @@
 # Compact competition roster — 2026-11-03
 
-Status: implementation for review, not a merged release. R205 and the newest block in `requirements-raw.md` supersede earlier visual specifications only.
+Status: the app's active design on main (R217, 2026-12-03). R205 and the newest block in `requirements-raw.md` supersede earlier visual specifications only.
 
 ## Visual contract
 
@@ -56,4 +56,4 @@ After rank/stats, show Encounters first when any are stored/expected, then Top t
 
 `ui/playwright.compact.config.ts` isolates the compact acceptance suite on port 4187. Existing functional tests protect account changes, navigation, lists and actions. **R211:** the user approved the entire Compact design and chose it over the historical v2 comparison. Active visual references move to `ui/tests/baselines/compact/`, covering both normal sizes and square Glance in the pinned Playwright image; root-level v2 files remain unchanged as history. Keep screenshot tolerance, image-readiness checks, and functional/privacy assertions strong; missing required Compact references fail CI. This authorized migration is not permission to suppress real failures.
 
-Windows is the application target. Linux CI is a tool environment, not promised game support, and does not replace Windows build/Rust checks or manual native/Riot verification. Browser/demo tests do not establish real VALORANT correctness. The Rust request/DB implementation is otherwise unchanged: beyond the normal-window minimum, the window module carries the compact default **700×860** and the **420×420 square Glance**, with restore/round-trip tests. Native window geometry still needs interactive Windows acceptance.
+Windows is the application target. Linux CI is a tool environment, not promised game support, and does not replace Windows build/Rust checks or manual native/Riot verification. Browser/demo tests do not establish real VALORANT correctness. The Rust request/DB implementation is otherwise unchanged: the window module pins one fixed **700×860** normal window and the **420×420 square Glance** (R212: not resizable or maximizable, no separate minimum), with restore/round-trip tests. Native window geometry still needs interactive Windows acceptance.

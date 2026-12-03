@@ -1,10 +1,10 @@
 The font files in this folder are latin-subset woff2 builds, all licensed
 under the SIL Open Font License 1.1: Barlow Semi Condensed 500/600/700
 (subset from the Barlow project's TTFs, https://github.com/jpt/barlow, and
-covered by the Barlow licence below), Barlow, Geist Mono and Cascadia Mono.
-The licence text of each family follows, as shipped in the @fontsource npm
-package it was taken from (@fontsource/barlow 5.3.0, @fontsource/geist-mono
-5.3.0, @fontsource/cascadia-mono 5.3.0).
+covered by the Barlow project's licence below), Geist Mono and Cascadia Mono.
+The licence texts follow: Barlow's as shipped in @fontsource/barlow 5.3.0,
+and the others as shipped in @fontsource/geist-mono 5.3.0 and
+@fontsource/cascadia-mono 5.3.0, which the files were taken from.
 
 ======================================================================
 Barlow

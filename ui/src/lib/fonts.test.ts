@@ -9,12 +9,10 @@ const FONTS = new URL("assets/fonts/", SRC);
 
 type Face = [family: string, slug: string, weight: number, style: "normal" | "italic", subset: string];
 
-/** Exactly what Compact uses (R205): Barlow Semi Condensed as "BarlowSemi", Barlow as its fallback face, Geist Mono and
- *  Cascadia Mono (the ASCII studio, also its block-element subset). */
+/** Exactly what Compact uses (R205): Barlow Semi Condensed as "BarlowSemi", Geist Mono and Cascadia Mono (the ASCII
+ *  studio, also its block-element subset). Saira Condensed and plain Barlow left with v2. */
 const FACES: Face[] = [
   ...[500, 600, 700].map((w): Face => ["BarlowSemi", "barlow-semi-condensed", w, "normal", "latin"]),
-  ...[400, 500, 600, 700].map((w): Face => ["Barlow", "barlow", w, "normal", "latin"]),
-  ["Barlow", "barlow", 500, "italic", "latin"],
   ...[400, 500, 600].map((w): Face => ["Geist Mono", "geist-mono", w, "normal", "latin"]),
   ["Cascadia Mono", "cascadia-mono", 400, "normal", "latin"],
   ["Cascadia Mono", "cascadia-mono", 400, "normal", "symbols2"],
@@ -25,8 +23,8 @@ const walk = (dir: URL): URL[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(new URL(`${e.name}/`, dir)) : [new URL(e.name, dir)]));
 
 describe("bundled fonts (Compact)", () => {
-  it("the 13 woff2 files exist and total at most 250 KB", () => {
-    expect(FILES).toHaveLength(13);
+  it("the 8 woff2 files exist and total at most 150 KB", () => {
+    expect(FILES).toHaveLength(8);
     let total = 0;
     for (const f of FILES) {
       const u = new URL(f, FONTS);
@@ -35,7 +33,7 @@ describe("bundled fonts (Compact)", () => {
       expect(size, f).toBeGreaterThan(1000);
       total += size;
     }
-    expect(total).toBeLessThanOrEqual(250 * 1024);
+    expect(total).toBeLessThanOrEqual(150 * 1024);
   });
 
   it("no other font files are shipped (IBM Plex and Archivo are gone)", () => {
@@ -50,7 +48,7 @@ describe("bundled fonts (Compact)", () => {
     expect(readFileSync(new URL("compact.css", SRC), "utf8")).not.toMatch(/@font-face|\.ttf|\.otf/);
   });
 
-  it("OFL.txt carries the three shipped projects' licence texts (Barlow covers Barlow Semi Condensed)", () => {
+  it("OFL.txt carries the three shipped projects' licence texts (the Barlow licence covers Barlow Semi Condensed)", () => {
     const ofl = readFileSync(new URL("OFL.txt", FONTS), "utf8");
     for (const name of ["Barlow Semi Condensed", "Barlow", "Geist", "Cascadia"]) expect(ofl, name).toContain(name);
     expect(ofl).not.toMatch(/IBM Plex|Archivo|Saira/);

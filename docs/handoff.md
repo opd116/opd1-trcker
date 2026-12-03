@@ -1,8 +1,19 @@
-# Current handoff — 2026-11-02
+# Current handoff — 2026-12-03
 
 ## Read first
 
-Read `AGENTS.md`, `CLAUDE.md`, then the relevant user requirements and decisions. No agent plugin, external design folder or special handoff command is required. This note supersedes the 2026-10-04 task brief.
+Read `AGENTS.md`, `CLAUDE.md`, then the relevant user requirements and decisions. No agent plugin, external design folder or special handoff command is required.
+
+## Repo cleanup - 2026-12-03 (current state)
+
+- **Branches:** `main` is the only finished line. The one open work branch is `feat/compact-redesign` (head `39cb821`, 9 commits ahead of main, 0 behind, CI green on dispatch run 41815629509). It holds the user-approved Compact redesign (R205-R213, only on that branch). The user has not yet tested it on Windows; it waits for their go-ahead before a PR and merge. After merge, still to do on it: ship the three Barlow Semi Condensed fonts as latin-subset woff2 (they are full .ttf), add the font to `THIRD-PARTY-NOTICES.md`, give R212/R213 full DECISIONS/requirements entries, and trim its handoff (it contains Windows-local paths, now public).
+- **PRs:** #13 (50-skin collection scale test + `docs/simulation.md`) was brought up to date with main (conflict in `src-tauri/src/v2/collection.rs` resolved by keeping both test sets; the doc now names `pipeline_tests::simulation` as the full-lifecycle harness) and merged. #12 (duplicate of #13's first commit) and the two superseded design drafts #1 and #2 are closed. The user's 2026-10-15..19 design wording from #2 is archived verbatim in `docs/requirements-raw.md`.
+- **Merged branches:** 25 branches already inside main (all `s3-*`, `fix/*`, `codex/backend-correctness`, `backup/pre-merge-2026-10-31-0428c52`, etc.) were verified with GitHub compare (`ahead_by=0`; `integrate/bug-hunt-round1` has the same tree as main's `f317bcf`). The cloud session's GitHub proxy refuses branch deletion, so the user deletes them from the GitHub Branches page. The earlier "no merge base" for `s3-*` came from a shallow local clone, not a history rewrite.
+- **Visibility:** the repo is public and stays public (R214). Do not commit secrets, real logs or local paths.
+- **Tags:** keep `v0.3.1` (its GitHub Release uses it) and `design-light-a`.
+- **Next:** the user installs the Compact review build and checks the 700x860 fixed window and 420x420 Glance on Windows; then fix the font/docs items above, open a PR from `feat/compact-redesign`, and merge after green CI. Optional later doc tidy-ups: `docs/next-session-prompt.md` (stale), `docs/architecture.html/json` (pre-v2), README screenshots (pre-v2), `docs/parked` (R188, ask the user).
+
+## Earlier handoff — 2026-11-02
 
 ## Independent review follow-up and local test installer - 2026-11-02
 

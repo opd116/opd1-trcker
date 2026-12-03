@@ -20,7 +20,7 @@ The name is spelled `OPD1 TRCKER` on purpose. Never "correct" it to TRACKER.
 - Use available tools and skills when helpful; no specific plugin or skill is required to open or maintain this project.
 - Update `docs/handoff.md` directly before context gets long and at session end. Record the commit, work done, verification, known failures and next task. Keep `docs/requirements-raw.md` updated with new user decisions.
 - Resolve routine typography and spacing from the existing v2 tokens and components. Ask the user only about product choices or visual changes that need a decision.
-- Every step is committed with a clear conventional message and pushed to the private GitHub repo right away (2026-09-29). Commit explicit paths only (`git commit -m "…" -- <paths>`); never commit temporary design exports or root `*.zip`.
+- Every step is committed with a clear conventional message and pushed to the GitHub repo right away (2026-09-29). Commit explicit paths only (`git commit -m "…" -- <paths>`); never commit temporary design exports or root `*.zip`.
 - Repo files: README.md, CHANGELOG.md (Keep a Changelog; the release section is filled at release from `git log`), docs/ARCHITECTURE.md, docs/DECISIONS.md, docs/design-spec.md, AGENTS.md, LICENSE (proprietary), THIRD-PARTY-NOTICES.md, .editorconfig, .gitattributes.
 
 ## Stack (decided, don't revisit without the user)
@@ -35,7 +35,7 @@ The name is spelled `OPD1 TRCKER` on purpose. Never "correct" it to TRACKER.
 
 ## Build and distribution
 
-- **GitHub:** private repo only. No public repo, no auto-updater.
+- **GitHub:** the repo is public (R214, user 2026-12-03, supersedes "private repo only"). Never commit secrets, tokens, real logs or personal match data. No auto-updater.
 - **GitHub Actions** (`windows-latest`) builds the NSIS `Setup.exe` as a workflow artifact. The user downloads it and sends it to friends manually.
 - **The installer must remove the previous version's program files, settings, and image cache.** It must NOT delete the SQLite DB. DB schema changes go through versioned, automatic migrations (`PRAGMA user_version`).
 - DB schema: every change is a new versioned migration appended to `MIGRATIONS` (`PRAGMA user_version`); existing migrations are frozen, migration 1 included (R89, 2026-09-29). No self-heal code, no in-place edits.

@@ -9,22 +9,22 @@ const FONTS = new URL("assets/fonts/", SRC);
 
 type Face = [family: string, slug: string, weight: number, style: "normal" | "italic", subset: string];
 
-/** Exactly what design v2 uses. Cascadia Mono (the ASCII studio) also ships its block-element subset. */
+/** Exactly what Compact uses (R205): Barlow Semi Condensed as "BarlowSemi", Barlow as its fallback face, Geist Mono and
+ *  Cascadia Mono (the ASCII studio, also its block-element subset). */
 const FACES: Face[] = [
+  ...[500, 600, 700].map((w): Face => ["BarlowSemi", "barlow-semi-condensed", w, "normal", "latin"]),
   ...[400, 500, 600, 700].map((w): Face => ["Barlow", "barlow", w, "normal", "latin"]),
   ["Barlow", "barlow", 500, "italic", "latin"],
-  ...[500, 600, 700].map((w): Face => ["Saira Condensed", "saira-condensed", w, "normal", "latin"]),
   ...[400, 500, 600].map((w): Face => ["Geist Mono", "geist-mono", w, "normal", "latin"]),
   ["Cascadia Mono", "cascadia-mono", 400, "normal", "latin"],
   ["Cascadia Mono", "cascadia-mono", 400, "normal", "symbols2"],
 ];
 const FILES = FACES.map(([, slug, w, st, sub]) => `${slug}-${sub}-${w}-${st}.woff2`);
-const COMPACT_FILES = [500,600,700].map(w => `BarlowSemiCondensed-${w}.ttf`);
 
 const walk = (dir: URL): URL[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(new URL(`${e.name}/`, dir)) : [new URL(e.name, dir)]));
 
-describe("bundled fonts (design v2)", () => {
+describe("bundled fonts (Compact)", () => {
   it("the 13 woff2 files exist and total at most 250 KB", () => {
     expect(FILES).toHaveLength(13);
     let total = 0;
@@ -40,29 +40,21 @@ describe("bundled fonts (design v2)", () => {
 
   it("no other font files are shipped (IBM Plex and Archivo are gone)", () => {
     const woff = readdirSync(FONTS).filter((f) => /\.(woff2?|ttf|otf)$/.test(f));
-    expect(woff.sort()).toEqual([...FILES,...COMPACT_FILES].sort());
+    expect(woff.sort()).toEqual([...FILES].sort());
   });
 
   it("every file is a real woff2", () => {
     for (const f of FILES) expect(readFileSync(new URL(f, FONTS)).subarray(0, 4).toString("latin1"), f).toBe("wOF2");
   });
-  it('the approved condensed roster faces are local TrueType files, under 350 KB total', () => {
-    let total=0;
-    const css=readFileSync(new URL('compact.css',SRC),'utf8');
-    for (const f of COMPACT_FILES) {
-      const bytes=readFileSync(new URL(f,FONTS));
-      expect(bytes.readUInt32BE(0)).toBe(0x00010000);
-      expect(css).toContain(f);
-      total+=bytes.length;
-    }
-    expect(total).toBeLessThan(350*1024);
+  it("compact.css declares no font of its own (every face is in app.css)", () => {
+    expect(readFileSync(new URL("compact.css", SRC), "utf8")).not.toMatch(/@font-face|\.ttf|\.otf/);
   });
 
-  it("OFL.txt carries all four families' licence texts", () => {
+  it("OFL.txt carries the three shipped projects' licence texts (Barlow covers Barlow Semi Condensed)", () => {
     const ofl = readFileSync(new URL("OFL.txt", FONTS), "utf8");
-    for (const name of ["Barlow", "Saira", "Geist", "Cascadia"]) expect(ofl, name).toContain(name);
-    expect(ofl).not.toMatch(/IBM Plex|Archivo/);
-    expect((ofl.match(/SIL OPEN FONT LICENSE Version 1\.1/g) ?? []).length).toBeGreaterThanOrEqual(4);
+    for (const name of ["Barlow Semi Condensed", "Barlow", "Geist", "Cascadia"]) expect(ofl, name).toContain(name);
+    expect(ofl).not.toMatch(/IBM Plex|Archivo|Saira/);
+    expect((ofl.match(/SIL OPEN FONT LICENSE Version 1\.1/g) ?? []).length).toBeGreaterThanOrEqual(3);
   });
 });
 

@@ -66,7 +66,7 @@
         OPD1 TRCKER is proprietary software. Game data and images come from valorant-api.com. Not affiliated with or
         endorsed by Riot Games.
       </p>
-        <p class="credit">Fonts: Barlow Semi Condensed, Barlow, Saira Condensed and Geist Mono, under the SIL Open Font License 1.1.</p>
+        <p class="credit">Fonts: Barlow Semi Condensed, Barlow, Geist Mono and Cascadia Mono, under the SIL Open Font License 1.1.</p>
       </div>
     </SettingsGroup>
   </div>

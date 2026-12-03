@@ -31,8 +31,8 @@ export const GLYPH_SIZE = 10;
 
 /**
  * The bundled families that may render text (fonts.test.ts checks the files; this checks what renders). The compact
- * design uses Barlow Semi Condensed for the UI and Geist Mono for code/micro-labels; a retained-but-unused face
- * (Barlow, Saira Condensed) is not required to load, and any other family fails `checkType`.
+ * design uses Barlow Semi Condensed for the UI and Geist Mono for code/micro-labels; a retained fallback face
+ * (Barlow) is not required to load, and any other family fails `checkType`.
  */
 export const FAMILIES = ["BarlowSemi", "Geist Mono"] as const;
 /**
@@ -84,7 +84,7 @@ export async function checkType(page: Page): Promise<string[]> {
 
 /**
  * The rendered text uses Barlow Semi Condensed (`#app`'s family) and every family that actually paints text has a
- * loaded faced — only what is used, so a retained-but-unused face (Barlow, Saira Condensed) is never required to
+ * loaded faced — only what is used, so a retained fallback face (Barlow) is never required to
  * download. The ASCII studio's bundled Cascadia Mono is checked the same way when it paints. A CDN request is caught
  * separately (`watchFontCdn`).
  */

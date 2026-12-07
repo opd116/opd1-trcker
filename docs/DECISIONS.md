@@ -1561,6 +1561,14 @@ Every ruling made while building OPD1 TRCKER, in number order (R1 to R176). Each
 - **Cost:** the v2 screens are history only; root-level v2 baselines stay as history and are never restored.
 - **Status:** active. The deferred R216 button is the next, separate step.
 
+### R218 - Party detection misses (2026-12-07)
+
+- **What:** User report, 2026-12-07: duos, trios and duo+duo on either team sometimes show no party mark. Three causes, all fixed: (1) the confirmed rule only read the `partyId` of the two players' *most recent* match, and only on the same team. A real capture's enemy duo had played a 1v1 custom game last (opposite sides, one party id), so they were missed; a solo warm-up Deathmatch between the shared game and now hid parties the same way. Now the same non-empty `partyId` in any match the two share among their last two links them as confirmed, whatever teams it put them on. The likely rule (same newest match, same team) and "opposite live teams are never linked" are unchanged. (2) The matches phase downloaded the five competitive matches before the history's two (and a hash map shuffled the order), so a hold or a slow answer starved the party evidence; the history's two now go first and the order is kept. (3) The UI joined only adjacent rows, so members separated by another player (Riot's order, kept by R53) got disconnected stubs; the spine now runs through the rows between members, and groups whose spans overlap use separate lanes.
+- **Why:** a party Riot's own data proves must be shown.
+- **Cost:** a custom game with many players in one lobby party links those who land on the same live team; they did queue the custom together.
+- **Tests:** core `party_same_party_id_on_opposite_sides_is_confirmed`, `party_warm_up_deathmatch_in_between_is_confirmed`, `party_trio_and_two_duos_on_one_screen`; pipeline `the_history_matches_party_detection_reads_are_downloaded_before_the_competitive_ones`; the real-capture replay now asserts both enemy duos; Vitest `party (R218)`; Playwright `R218: split and interleaved parties` at both sizes.
+- **Status:** active.
+
 ## User decisions index
 
 Each row is a dated block of `docs/requirements-raw.md`, in file order. That file is the source of truth for the user's wishes; never reword it, only append supersession markers.
@@ -1587,3 +1595,4 @@ Each row is a dated block of `docs/requirements-raw.md`, in file order. That fil
 | 2026-12-03 | `2026-12-03 — تنظيف الفروع والـ PRs` | The repo stays public (R214, supersedes "private repo only"); merged branches are removed, the two old design drafts (PR #1, #2) closed, PR #13 fixed and merged, PR #12 closed as its duplicate; `feat/compact-redesign` waits for the user's Windows test. |
 | 2026-12-03 | `2026-12-03 — بيانات حقيقية للاختبار` | The user's real captures are added as test data with names lightly changed (two letters added), ranks/levels kept (R215); the tracker is replayed through every stage on them. |
 | 2026-12-03 | `2026-12-03 — اعتماد Compact كتصميم البرنامج` | The Compact design (Drive copy = branch `feat/compact-redesign`) replaces v2 in the app; moved with its fixes and tests (R217); R216 later as its own step. |
+| 2026-12-07 | `2026-12-07 — الـ party ما يطلع أحيانًا (R218)` | Duos, trios and duo+duo sometimes not shown on either team; fixed by the party-id rule over the last two shared matches, the fetch order and the spine through rows between members (R218). |

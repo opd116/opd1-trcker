@@ -216,7 +216,7 @@ Assets come from valorant-api. The tables (agents, tiers, maps, seasons, chromas
 `opd1_core::party::detect_parties` (R53, R55) uses each player's last two matches in any mode, Deathmatch included, straight from the DB with no extra requests.
 
 - Two players on the same team whose most recent match is the same match are a **likely** party (Deathmatch has no teams, so the same match is enough).
-- The link is **confirmed** when both last matches are shared, or when the shared most recent match gives both the same non-empty `partyId`.
+- The link is **confirmed** when both last matches are shared, or when any match the two share among their last two gives both the same non-empty `partyId`, whatever teams it put them on (R218: custom games, a warm-up Deathmatch in between).
 - Links are transitive (A–B plus B–C is one group), and a group is confirmed only if every link inside it is.
 - The user and their own party are excluded entirely, including as a bridge. Opposite teams in the current match are never linked. Marks come only from history synced in this session, so a stripe can appear a few seconds after its card.
 

@@ -1,10 +1,18 @@
-# Current handoff — 2026-12-03
+# Current handoff — 2026-12-07
 
 ## Read first
 
 Read `AGENTS.md`, `CLAUDE.md`, then the relevant user requirements and decisions. No agent plugin, external design folder or special handoff command is required.
 
-## Compact adoption - 2026-12-03 (current state)
+## Party detection fix (R218) - 2026-12-07 (current state)
+
+- **User report:** duos, trios and duo+duo, on either team, sometimes got no party spine.
+- **Causes found (real capture + code):** (1) the confirmed rule read only the newest match's `partyId`, same team only: a real enemy duo whose newest game was a 1v1 custom (opposite sides, one party id) was missed, and a solo warm-up Deathmatch hides parties the same way; (2) the matches phase fetched the history's two matches last, and a hash map shuffled the order, so holds starved the party evidence; (3) the UI joined adjacent rows only, so members split by another player got loose stubs.
+- **Fixed:** `crates/core/src/party.rs` (same party id in any shared match of the last two → confirmed, any team), `src-tauri/src/sync.rs` (history ids first, order kept), `ui/src/lib/livev2.ts` `partySpans` + `CompactPlayerRow.svelte` `.party-pass` (spine through the rows between members, overlapping groups in two lanes). DEV scene `ingame-parties-split`.
+- **Verification (local, Linux):** cargo fmt/clippy `-D warnings`/test workspace green (the replay now finds both enemy duos); svelte-check 0/0; Vitest green; Playwright 365 passed / 33 skipped (visual, CI-only). No approved baseline changes expected: adjacent parties render exactly as before.
+- **Next:** CI + installer; the user's Windows check in real matches (duo, trio, duo+duo, either team); merge only on the user's word; then R216.
+
+## Compact adoption - 2026-12-03
 
 - **Done (R217):** `feat/compact-redesign` (identical to the Drive copy `opd1-trcker-compact`) is merged into this branch's line with its history; the four docs conflicts kept both sides; the Drive-only profile button decision is R216 (deferred, next step).
 - **Fixed on the way:** Barlow Semi Condensed is latin-subset woff2 (was ~330 KB of TTF); Saira Condensed and plain Barlow (never rendered) are gone, so 8 font files instead of 13, ~133 KB; capability grants no maximize call; Glance state keeps only the geometry; v2 NavRail/TeamTable/PlayerRow/MatchHeader deleted (the tri-state contract test renders CompactPlayerRow now); Playwright defaults to 700x860 and `SIZES` are the Compact ones; local paths and session ids scrubbed from the docs; CLAUDE.md/AGENTS/README/ARCHITECTURE/compact-design describe Compact.

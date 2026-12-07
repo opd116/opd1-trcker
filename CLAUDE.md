@@ -29,6 +29,7 @@ The name is spelled `OPD1 TRCKER` on purpose. Never "correct" it to TRACKER.
 | R215 | 2026-12-03 | active | Anonymized real captures under `src-tauri/testdata/captures/` replayed by `pipeline_tests::replay` |
 | R216 | 2026-11-06 | deferred | Profile `Request more information` button instead of auto-loading 20 matches; next, separate step |
 | R217 | 2026-12-03 | active | Compact is the app's design on main (replaces v2), with its fixes and tests |
+| R218 | 2026-12-07 | active | Party fix: same `partyId` in any shared match of the last two confirms (any team, custom/warm-up); history details fetched first; spine runs through rows between members, overlapping groups in separate lanes |
 
 
 ## Working with the user
@@ -160,9 +161,10 @@ Match History, Settings (empty for now), Saved players with notes, Skins, ASCII 
 **Party detection** (automatic, both teams, Agent Select + In Game):
 - Look at each player's last 2 matches in **any mode, including Deathmatch**.
 - Two players whose **most recent** match is the same match on the same team are a **likely party**. In Deathmatch there are no teams, so "same match" is enough.
-- They're a **confirmed party** if both of their last 2 matches are shared, **or** if match-details gives both the same `partyId` in their shared most recent match. With a matching `partyId`, one shared game is enough.
+- They're a **confirmed party** if both of their last 2 matches are shared, **or** if match-details gives both the same `partyId` in **any** match the two share among their last 2, whatever teams that match put them on (R218: a 1v1 custom game puts a duo on opposite sides; a solo warm-up Deathmatch can sit between the shared game and now). With a matching `partyId`, one shared game is enough.
+- (R218) The matches phase downloads the history's two matches before the five competitive ones, so the party evidence arrives first.
 - Link transitively: A–B plus B–C means A–B–C.
-- Display is a per-group colour spine with arrows into the portraits (R208), solid whether likely or confirmed (R209); confidence lives in the tooltip. No text.
+- Display is a per-group colour spine with arrows into the portraits (R208), solid whether likely or confirmed (R209); confidence lives in the tooltip. No text. Rows keep Riot's order (R53), so a group's spine runs from its first to its last member through the rows between; groups whose spans overlap get separate lanes, the longer one 5px further left (R218).
 - The user's own party comes directly from the client.
 - Players on opposite teams in the current match are never linked.
 - Marks come only from history synced in this session; a party spine may appear a few seconds after the card.

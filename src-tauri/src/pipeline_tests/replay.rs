@@ -441,6 +441,27 @@ fn check_names(label: &str, live: &LiveState, incognito: &HashSet<String>) {
     }
 }
 
+/// R218: the captured match's two enemy duos. One shared its newest game
+/// (same team, same party id); the other's newest game was a 1v1 custom
+/// game, opposite sides with one party id — missed before R218. The
+/// user's own duo is never marked, and nobody else is linked.
+fn check_parties(label: &str, live: &LiveState) {
+    let mut groups: HashMap<u8, Vec<&PlayerCard>> = HashMap::new();
+    for c in &live.players {
+        if let Some(p) = &c.party {
+            groups.entry(p.group).or_default().push(c);
+        }
+    }
+    assert_eq!(groups.len(), 2, "{label}: two parties, got {groups:?}");
+    for (g, members) in &groups {
+        assert_eq!(members.len(), 2, "{label}: group {g} is a duo");
+        for c in members {
+            assert_eq!(c.team, Team::Enemy, "{label}: enemy duos");
+            assert!(c.party.as_ref().unwrap().confirmed, "{label}: party id");
+        }
+    }
+}
+
 #[tokio::test]
 async fn replay_real_capture_through_every_stage() {
     let stages: Vec<Bundle> = ["1-menus", "2-deathmatch", "3-competitive", "4-agentselect"]
@@ -524,6 +545,7 @@ async fn replay_real_capture_through_every_stage() {
         if stage == Stage::Ingame {
             let allies = live.players.iter().filter(|c| c.team == Team::Ally).count();
             assert_eq!(allies, 5, "{label}: 5 allies");
+            check_parties(&label, &live);
         }
         incognito_by_stage.insert(label, incognito);
     }

@@ -1,6 +1,6 @@
 //! Tests for `opd1_core::party::detect_parties` — CLAUDE.md's "Party
 //! detection": likely (most recent match shared, same team) vs confirmed
-//! (last two shared, or the same `partyId` in the shared match), linked
+//! (last two shared, or the same `partyId` in any shared match, R218), linked
 //! transitively, the user's own party never marked.
 
 use std::collections::{HashMap, HashSet};
@@ -223,21 +223,127 @@ fn recent_of(
 
 #[test]
 fn party_different_team_not_linked() {
+    // Opponents in the shared match, with no party id in common: no link.
     let recent = recent(&[
         (
             "a",
             [
-                r("m1", Some("Blue"), Some("p")),
+                r("m1", Some("Blue"), Some("p1")),
                 r("m0", Some("Blue"), None),
             ],
         ),
         (
             "b",
-            [r("m1", Some("Red"), Some("p")), r("m0", Some("Blue"), None)],
+            [
+                r("m1", Some("Red"), Some("p2")),
+                r("m0", Some("Blue"), None),
+            ],
         ),
     ]);
     let marks = detect_parties(&players(&["a", "b"], Team::Enemy), &recent, &no_party());
     assert!(marks.is_empty(), "opponents in the shared match: {marks:?}");
+}
+
+#[test]
+fn party_same_party_id_on_opposite_sides_is_confirmed() {
+    // R218, from a real capture: a duo's newest match was a custom game
+    // they played as a 1v1 — opposite sides, one party id. The party id
+    // says they queued together.
+    let recent = recent(&[
+        (
+            "a",
+            [
+                r("custom", Some("Blue"), Some("p")),
+                r("m0", Some("Blue"), Some("q")),
+            ],
+        ),
+        (
+            "b",
+            [
+                r("custom", Some("Red"), Some("p")),
+                r("m9", Some("Red"), None),
+            ],
+        ),
+    ]);
+    let marks = detect_parties(&players(&["a", "b"], Team::Enemy), &recent, &no_party());
+    assert_eq!(marks.get("a"), Some(&confirmed(0)));
+    assert_eq!(marks.get("b"), Some(&confirmed(0)));
+}
+
+#[test]
+fn party_warm_up_deathmatch_in_between_is_confirmed() {
+    // R218: a played a solo warm-up Deathmatch after the comp game the two
+    // played as a party, so their newest matches differ; the party id in
+    // the match they share still links them.
+    let recent = recent(&[
+        (
+            "a",
+            [
+                r("dm", None, Some("solo")),
+                r("comp", Some("Blue"), Some("p")),
+            ],
+        ),
+        (
+            "b",
+            [
+                r("comp", Some("Blue"), Some("p")),
+                r("older", Some("Red"), None),
+            ],
+        ),
+        // Same shape without the party id: no evidence, no link.
+        ("c", [r("dm2", None, None), r("comp2", Some("Red"), None)]),
+        (
+            "d",
+            [
+                r("comp2", Some("Red"), None),
+                r("older2", Some("Red"), None),
+            ],
+        ),
+    ]);
+    let marks = detect_parties(
+        &players(&["a", "b", "c", "d"], Team::Ally),
+        &recent,
+        &no_party(),
+    );
+    assert_eq!(marks.get("a"), Some(&confirmed(0)));
+    assert_eq!(marks.get("b"), Some(&confirmed(0)));
+    assert_eq!(marks.get("c"), None);
+    assert_eq!(marks.get("d"), None);
+}
+
+#[test]
+fn party_trio_and_two_duos_on_one_screen() {
+    // A trio and a duo on the enemy team, two duos on the ally team: each
+    // group is found on its own, with its own color, in roster order.
+    let pid = |m: &str, t: &str, p: &str| r(m, Some(t), Some(p));
+    let recent = recent(&[
+        ("e1", [pid("t", "Red", "trio"), None]),
+        ("e2", [pid("d", "Blue", "duo"), None]),
+        ("e3", [pid("t", "Red", "trio"), None]),
+        ("e4", [pid("d", "Blue", "duo"), None]),
+        ("e5", [pid("t", "Red", "trio"), None]),
+        ("a1", [pid("x", "Red", "x1"), None]),
+        ("a2", [pid("y", "Blue", "y1"), None]),
+        ("a3", [pid("x", "Red", "x1"), None]),
+        ("a4", [pid("y", "Blue", "y1"), None]),
+        ("a5", [pid("z", "Blue", "solo"), None]),
+    ]);
+    let mut roster = players(&["e1", "e2", "e3", "e4", "e5"], Team::Enemy);
+    roster.extend(players(&["a1", "a2", "a3", "a4", "a5"], Team::Ally));
+    let marks = detect_parties(&roster, &recent, &no_party());
+    for p in ["e1", "e3", "e5"] {
+        assert_eq!(marks.get(p), Some(&confirmed(0)), "{p}");
+    }
+    for p in ["e2", "e4"] {
+        assert_eq!(marks.get(p), Some(&confirmed(1)), "{p}");
+    }
+    for p in ["a1", "a3"] {
+        assert_eq!(marks.get(p), Some(&confirmed(2)), "{p}");
+    }
+    for p in ["a2", "a4"] {
+        assert_eq!(marks.get(p), Some(&confirmed(3)), "{p}");
+    }
+    assert_eq!(marks.get("a5"), None);
 }
 
 #[test]
@@ -252,6 +358,22 @@ fn party_opposite_live_teams_not_linked() {
         ("b".to_string(), Team::Enemy),
     ];
     assert!(detect_parties(&roster, &recent, &no_party()).is_empty());
+
+    // Not even through a party id in an older shared match (R218).
+    let older = self::recent(&[
+        (
+            "a",
+            [r("m2", Some("Red"), None), r("m1", Some("Blue"), Some("p"))],
+        ),
+        (
+            "b",
+            [
+                r("m3", Some("Blue"), None),
+                r("m1", Some("Blue"), Some("p")),
+            ],
+        ),
+    ]);
+    assert!(detect_parties(&roster, &older, &no_party()).is_empty());
 }
 
 #[test]

@@ -685,3 +685,90 @@ async fn a_task_that_waited_on_a_download_that_failed_still_counts_it_as_missing
     let (fetched, ()) = tokio::join!(waiter, owner);
     assert!(fetched.unwrap().incomplete);
 }
+
+// ---------------------------------------------------------------------
+// R218: the party evidence first
+// ---------------------------------------------------------------------
+
+/// A player whose last two matches (any mode) are `h1`, `h2` and whose
+/// newest five competitive ones are `c1`..`c5`; every match has details.
+async fn mount_history_and_comp(h: &Harness, puuid: &str) {
+    let start = now_ms() - 3_600_000;
+    let comp: Vec<_> = (1..=5)
+        .map(|i| {
+            json!({
+                "MatchID": format!("c{i}"), "MapID": "/Game/Maps/Ascent/Ascent", "SeasonID": ACT,
+                "MatchStartTime": start - i * 3_600_000, "TierAfterUpdate": 15,
+                "TierBeforeUpdate": 15, "RankedRatingAfterUpdate": 42,
+                "RankedRatingBeforeUpdate": 30, "RankedRatingEarned": 12
+            })
+        })
+        .collect();
+    Mock::given(method("GET"))
+        .and(path(
+            format!("/mmr/v1/players/{puuid}/competitiveupdates").as_str(),
+        ))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(json!({"Subject": puuid, "Matches": comp})),
+        )
+        .with_priority(1)
+        .mount(&h.server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path(format!("/match-history/v1/history/{puuid}").as_str()))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "Subject": puuid,
+            "History": [
+                {"MatchID": "h1", "GameStartTime": start, "QueueID": "deathmatch"},
+                {"MatchID": "h2", "GameStartTime": start - 600_000, "QueueID": "unrated"}
+            ]
+        })))
+        .with_priority(1)
+        .mount(&h.server)
+        .await;
+    for id in ["h1", "h2", "c1", "c2", "c3", "c4", "c5"] {
+        Mock::given(method("GET"))
+            .and(path(format!("/match-details/v1/matches/{id}").as_str()))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "matchInfo": {
+                    "matchId": id, "mapId": "/Game/Maps/Ascent/Ascent",
+                    "gameStartMillis": start, "queueId": "competitive",
+                    "isRanked": true, "completionState": "Completed"
+                },
+                "players": [{
+                    "subject": puuid, "gameName": "N", "tagLine": "T", "teamId": "Red",
+                    "partyId": "q", "characterId": "agent-o", "competitiveTier": 15,
+                    "stats": {"score": 1, "roundsPlayed": 20, "kills": 5, "deaths": 15, "assists": 1}
+                }],
+                "teams": [{"teamId": "Red", "won": false, "roundsWon": 7}],
+                "roundResults": []
+            })))
+            .with_priority(1)
+            .mount(&h.server)
+            .await;
+    }
+}
+
+#[tokio::test]
+async fn the_history_matches_party_detection_reads_are_downloaded_before_the_competitive_ones() {
+    let h = harness().await;
+    mount_history_and_comp(&h, OTHER).await;
+    roster_of(&h, &[ME, OTHER]);
+    drain(&h).await;
+
+    let reqs = h.server.received_requests().await.unwrap();
+    let details: Vec<&str> = reqs
+        .iter()
+        .map(|r| r.url.path())
+        .filter_map(|p| p.strip_prefix("/match-details/v1/matches/"))
+        .filter(|id| id.starts_with('h') || id.starts_with('c'))
+        .collect();
+    assert_eq!(details.len(), 7, "every match once: {details:?}");
+    // The first wave (DETAILS_CONCURRENCY at once) holds both history ids.
+    let first = &details[..crate::sync::DETAILS_CONCURRENCY];
+    assert!(
+        first.contains(&"h1") && first.contains(&"h2"),
+        "history ids first: {details:?}"
+    );
+    assert!(lock(&h.st.live).party_ready.contains(OTHER));
+}

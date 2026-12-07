@@ -28,7 +28,8 @@
   role="button" tabindex={row ? 0 : -1} aria-hidden={row ? undefined : 'true'} aria-label={row ? `${row.aria}${peak ? `. Peak ${emblem?.name ?? (card?.peak === undefined ? 'loading' : 'unavailable')}` : ''}` : undefined} data-row={row ? '1' : undefined}
   onclick={(e) => { if (row) onopen(row.puuid, e.currentTarget); }} onkeydown={key}>
   <div class="party-gutter" style:--party={row?.party?.color}>
-    {#if row?.party}<span class="party-link" class:to-top={row.party.top} class:to-bottom={row.party.bottom} use:tip={row.party.tip}></span>{/if}
+    {#each row?.partyThrough ?? [] as t, k (k)}<span class="party-pass" aria-hidden="true" style:--party={t.color} style:--lane={t.lane}></span>{/each}
+    {#if row?.party}<span class="party-link" class:to-top={row.party.top} class:to-bottom={row.party.bottom} style:--lane={row.party.lane} use:tip={row.party.tip}></span>{/if}
   </div>
   <div class="identity">
     <div class="portrait" class:party={!!row?.party} style:--party={row?.party?.color}>
@@ -100,7 +101,9 @@
   /* R208: match the user's reference: rounded spine, small arrows into portraits, no outlined boxes.
      Only active stroke edges get a border; border-style on every side creates phantom dashed boxes. */
   .party-gutter{height:100%;position:relative}
-  .party-link{position:absolute;left:8px;top:50%;bottom:50%;width:calc(100% + var(--roster-gap) - 8px);border:0;border-left:2px solid var(--party)}
+  .party-link{position:absolute;left:calc(8px - var(--lane,0) * 5px);top:50%;bottom:50%;width:calc(100% + var(--roster-gap) - 8px + var(--lane,0) * 5px);border:0;border-left:2px solid var(--party)}
+  /* R218: a spine passing a row between two of its members (the roster keeps Riot's order); lane 1 runs 5px further left. */
+  .party-pass{position:absolute;left:calc(8px - var(--lane,0) * 5px);top:0;bottom:0;width:0;border:0;border-left:2px solid var(--party);pointer-events:none}
   .party-link.to-top{top:0}.party-link.to-bottom{bottom:0}
   .party-link.to-bottom:not(.to-top){border-top:2px solid var(--party);border-top-left-radius:8px}
   .party-link.to-top:not(.to-bottom){border-bottom:2px solid var(--party);border-bottom-left-radius:8px}

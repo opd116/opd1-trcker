@@ -15,7 +15,7 @@ import type { DisplayName, LiveState, MatchDetailsView, Meta, MyStats, PlayerCar
 
 const NAMES: SceneName[] = [
   "boot", "closed", "closed-empty", "lobby1", "lobby2", "lobby2-loading", "lobby2-unranked", "lobby3", "lobby4", "lobby5",
-  "pregame", "pregame-nomap", "pregame-loading", "ingame", "ingame-longnames", "ingame-parties4", "ingame-trio-duo", "ingame-partial",
+  "pregame", "pregame-nomap", "pregame-loading", "ingame", "ingame-longnames", "ingame-parties4", "ingame-trio-duo", "ingame-parties-split", "ingame-partial",
   "ingame-unranked", "ingame-loading", "ingame-nometa", "ingame-remembered", "ingame-rr-unknown",
   "details", "details-more", "details-self", "details-hidden", "details-empty", "details-loading", "details-longnames",
   "details-partial", "details-nostats",

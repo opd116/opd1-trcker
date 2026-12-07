@@ -41,7 +41,7 @@ import {
 
 export type SceneName =
   | "boot" | "closed" | "closed-empty" | "lobby1" | "lobby2" | "lobby2-loading" | "lobby2-unranked" | "lobby3" | "lobby4" | "lobby5"
-  | "pregame" | "pregame-nomap" | "pregame-loading" | "ingame" | "ingame-longnames" | "ingame-parties4" | "ingame-trio-duo" | "ingame-partial" | "ingame-unranked"
+  | "pregame" | "pregame-nomap" | "pregame-loading" | "ingame" | "ingame-longnames" | "ingame-parties4" | "ingame-trio-duo" | "ingame-parties-split" | "ingame-partial" | "ingame-unranked"
   | "ingame-loading" | "ingame-nometa" | "ingame-remembered" | "ingame-rr-unknown"
   | "details" | "details-more" | "details-self" | "details-hidden" | "details-empty" | "details-loading" | "details-longnames" | "details-partial"
   | "details-nostats"
@@ -176,6 +176,18 @@ function parties4(): PlayerCard[] {
 function enemyTrioDuo(): PlayerCard[] {
   const p = parties4();
   for (let i = 5; i < 10; i++) p[i]!.party = { group: i < 8 ? 2 : 3, confirmed: i < 8 };
+  return p;
+}
+
+/** DEV-only regression fixture (R218): party members not side by side, as Riot's roster order often has them —
+ *  an ally duo split by one player, an enemy trio and duo interleaved. */
+function partiesSplit(): PlayerCard[] {
+  const p = roster().map((c): PlayerCard => ({ ...c, party: null }));
+  const mark = (i: number, group: number, confirmed: boolean) => (p[i]!.party = { group, confirmed });
+  mark(1, 0, false);
+  mark(3, 0, false);
+  for (const i of [5, 7, 9]) mark(i, 1, true);
+  for (const i of [6, 8]) mark(i, 2, true);
   return p;
 }
 
@@ -424,6 +436,7 @@ export const SCENES: Record<SceneName, Scene> = {
   "ingame-longnames": { live: ingame(longnames()), route: LIVE_ROUTE },
   "ingame-parties4": { live: ingame(parties4()), route: LIVE_ROUTE },
   "ingame-trio-duo": { live: ingame(enemyTrioDuo()), route: LIVE_ROUTE },
+  "ingame-parties-split": { live: ingame(partiesSplit()), route: LIVE_ROUTE },
   "ingame-partial": { live: ingame(partial()), route: LIVE_ROUTE },
   "ingame-unranked": { live: unrankedLive, route: LIVE_ROUTE },
   "ingame-loading": { live: state("ingame", null, []), route: LIVE_ROUTE },

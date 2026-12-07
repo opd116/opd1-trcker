@@ -495,3 +495,39 @@ test('the Glance encounter tooltip shows its with / against pairs, not raw separ
   await expect(tip).toContainText('With you');
   await expect(tip).not.toContainText('|');
 });
+
+for (const size of [{width:700,height:860},{width:680,height:760}]) {
+test(`R218: split and interleaved parties keep one continuous spine per group at ${size.width}`,async({page},info)=>{
+  await page.setViewportSize(size);
+  const errors:string[]=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await openScene(page,'ingame-parties-split');
+  for(const team of [page.locator('.compact-team').first(),page.locator('.compact-team').last()]){
+    // Each group's vertical strokes (its members' links and the rows it passes) at one x, with no vertical gap.
+    const strokes=await team.locator('.party-link,.party-pass').evaluateAll(nodes=>nodes.map(node=>{
+      const r=node.getBoundingClientRect();
+      return {color:getComputedStyle(node).borderLeftColor,x:Math.round(r.left),top:r.top,bottom:r.bottom};
+    }));
+    const byColor=new Map<string,typeof strokes>();
+    for(const s of strokes) byColor.set(s.color,[...(byColor.get(s.color)??[]),s]);
+    expect(byColor.size).toBeGreaterThanOrEqual(1);
+    const xs=new Set<number>();
+    for(const [color,list] of byColor){
+      expect(new Set(list.map(s=>s.x)).size,`${color}: one x`).toBe(1);
+      xs.add(list[0]!.x);
+      const sorted=[...list].sort((a,b)=>a.top-b.top);
+      for(let i=1;i<sorted.length;i++) expect(sorted[i]!.top-sorted[i-1]!.bottom,`${color}: no gap`).toBeLessThanOrEqual(1.5);
+    }
+    // Overlapping groups never share a lane.
+    expect(xs.size).toBe(byColor.size);
+  }
+  const enemy=page.locator('.compact-team').filter({hasText:'ENEMY TEAM'});
+  await expect(enemy.locator('.party-link')).toHaveCount(5);
+  await expect(enemy.locator('.party-pass')).toHaveCount(3);
+  const ally=page.locator('.compact-team').filter({hasText:'YOUR TEAM'});
+  await expect(ally.locator('.party-link')).toHaveCount(2);
+  await expect(ally.locator('.party-pass')).toHaveCount(1);
+  expect(errors).toEqual([]);
+  await page.screenshot({path:info.outputPath('parties-split.png')});
+});
+}

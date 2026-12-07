@@ -10,6 +10,7 @@ import {
   loadingProgress,
   matchup,
   nameView,
+  partySpans,
   nextTierText,
   peakOf,
   plainName,
@@ -221,6 +222,30 @@ describe("row fields", () => {
     expect(rb.party).toMatchObject({ top: true, bottom: false });
     expect(rowView(c, 2, list, ctx()).party).toBeNull();
     expect(rowView(card({ party: { group: 0, confirmed: false } }), 0, [], ctx()).party?.tip.startsWith("Probably")).toBe(true);
+  });
+
+  it("party (R218): a spine runs through the rows between members; overlapping groups get separate lanes", () => {
+    const m = (puuid: string, group: number | null) => card({ puuid, party: group === null ? null : { group, confirmed: true } });
+    // Enemy order from Riot: trio (group 1) at 0, 2, 4 and duo (group 2) at 1, 3.
+    const list = [m("t1", 1), m("d1", 2), m("t2", 1), m("d2", 2), m("t3", 1)];
+    const rows = list.map((c, i) => rowView(c, i, list, ctx()));
+    expect(rows.map((r) => [r.party?.top, r.party?.bottom])).toEqual([
+      [false, true], [false, true], [true, true], [true, false], [true, false],
+    ]);
+    // The shorter duo keeps the reference lane; the trio, around it, runs one lane further left.
+    expect(rows.map((r) => r.party?.lane)).toEqual([1, 0, 1, 0, 1]);
+    expect(rows.map((r) => r.partyThrough.map((t) => t.lane))).toEqual([[], [1], [0], [1], []]);
+    expect(rows[1]!.partyThrough[0]!.color).toBe(rows[0]!.party!.color);
+    expect(rows[0]!.party!.tip).toContain("Nova, Nova, Nova");
+
+    // A duo split by a solo player: one lane, and the solo row carries the passing spine.
+    const split = [m("a", 0), m("solo", null), m("b", 0)];
+    const s = split.map((c, i) => rowView(c, i, split, ctx()));
+    expect(s[0]!.party).toMatchObject({ top: false, bottom: true, lane: 0 });
+    expect(s[1]!.party).toBeNull();
+    expect(s[1]!.partyThrough).toEqual([{ color: s[0]!.party!.color, lane: 0 }]);
+    expect(s[2]!.party).toMatchObject({ top: true, bottom: false, lane: 0 });
+    expect(partySpans([m("x", 3), m("y", 3), m("z", 0), m("w", 0)]).map((x) => x.lane)).toEqual([0, 0]);
   });
 
   it("encounters badge (key/value tooltip), saved bookmark and note", () => {

@@ -167,7 +167,10 @@ export interface RowView {
   met: { tip: string; aria: string } | null;
   saved: boolean;
   note: string;
-  party: { color: string; confirmed: boolean; top: boolean; bottom: boolean; tip: string } | null;
+  /** `top`/`bottom`: the group's spine goes on past this row (another member above / below, not only the next row). */
+  party: { color: string; confirmed: boolean; top: boolean; bottom: boolean; lane: number; tip: string } | null;
+  /** Other groups' spines that pass straight through this row on their way between members (R218). */
+  partyThrough: { color: string; lane: number }[];
   rank: RankView;
   peak: PeakView | null;
   wr: { text: string; color: string; w: number; l: number } | null | undefined;
@@ -199,6 +202,31 @@ function stat<T>(v: T | null | undefined, text: (v: T) => string, color: (v: T |
   return { text: v === null ? DASH : text(v), color: color(v) };
 }
 
+interface PartySpan { group: number; first: number; last: number; lane: number }
+
+/**
+ * R218: each shown party's spine runs from its first to its last member in `list`, through the rows between
+ * (the roster keeps Riot's order, R53, so a trio or two duos are often not side by side). Spans that overlap
+ * get separate lanes: the shorter one keeps the reference position (lane 0), the longer one runs further left.
+ */
+export function partySpans(list: readonly PlayerCard[]): PartySpan[] {
+  const spans = new Map<number, PartySpan>();
+  list.forEach((c, i) => {
+    if (!showParty(c)) return;
+    const g = c.party!.group;
+    const s = spans.get(g);
+    if (s) s.last = i;
+    else spans.set(g, { group: g, first: i, last: i, lane: 0 });
+  });
+  const placed: PartySpan[] = [];
+  for (const s of [...spans.values()].sort((a, b) => a.last - a.first - (b.last - b.first) || a.first - b.first)) {
+    const taken = new Set(placed.filter((o) => o.first < s.last && s.first < o.last).map((o) => o.lane));
+    while (taken.has(s.lane)) s.lane++;
+    placed.push(s);
+  }
+  return placed;
+}
+
 /** One table row (prototype `rows()`), for the player at `i` of `list` (the team in display order). */
 export function rowView(c: PlayerCard, i: number, list: readonly PlayerCard[], ctx: RowCtx): RowView {
   const { meta } = ctx;
@@ -213,14 +241,20 @@ export function rowView(c: PlayerCard, i: number, list: readonly PlayerCard[], c
   const inParty = showParty(c);
   const group = inParty ? c.party!.group : null;
   const same = (o: PlayerCard | undefined) => !!o && showParty(o) && o.party!.group === group;
+  const spans = partySpans(list);
+  const span = spans.find((s) => s.group === group && s.first <= i && i <= s.last);
+  const partyThrough = spans
+    .filter((s) => s.group !== group && s.first < i && i < s.last)
+    .map((s) => ({ color: partyColor(s.group), lane: s.lane }));
   const party =
     group === null
       ? null
       : {
           color: partyColor(group),
           confirmed: c.party!.confirmed,
-          top: same(list[i - 1]),
-          bottom: same(list[i + 1]),
+          top: span ? i > span.first : same(list[i - 1]),
+          bottom: span ? i < span.last : same(list[i + 1]),
+          lane: span?.lane ?? 0,
           tip: `${c.party!.confirmed ? "Queued together" : "Probably queued together"}\n${list
             .filter((o) => same(o))
             .map((o) => plainName(o.name, meta))
@@ -266,6 +300,7 @@ export function rowView(c: PlayerCard, i: number, list: readonly PlayerCard[], c
     saved,
     note,
     party,
+    partyThrough,
     rank,
     peak: peakOf(c, meta),
     wr,

@@ -4,6 +4,14 @@
 
 Read `AGENTS.md`, `CLAUDE.md`, then the relevant user requirements and decisions. No agent plugin, external design folder or special handoff command is required.
 
+## Review fixes, UI part - 2026-12-08
+
+- **User request:** Step 2 of the 2026-12-08 run plan, UI thread: fix the `ui/` findings of `docs/review-2026-12.md` (PR #21), test first; the Rust thread owns `src-tauri/` and `crates/`.
+- **Done (branch `claude/project-thread-11ov0o`):** L8 the profile subtitle's remembered-name note follows the name's source: `seen` (a name-service answer) says ` · name seen before`, match sources keep ` · name remembered from an earlier match` (`ui/src/lib/profile.ts` `rememberedNote`). L13 `vite build` fails when the gzipped UI passes its byte budget: startup JS 65,000 B, startup CSS 9,300 B, all JS + CSS 150,000 B (~8% over today's 59,727 / 8,520 / 138,440), `ui/src/lib/bundleBudget.ts` + a build-only plugin in `ui/vite.config.ts`; proved by building once with a budget below today's size (the build stopped with the three overruns).
+- **Left to the backend thread (their code is Rust):** M5 (names after a request whose drawer closed, `commands.rs`), L1/L5 (R216 state resets, `poll.rs`), L2 (party colours, `crates/core/src/party.rs` / `state.rs`), L6 (drawer rebuilt every 3 s, `poll.rs` / `details.rs`), L3, L4. S7 (`Hidden player` wording) stays a suggestion.
+- **No visual change:** no Compact reference shows a `seen` name in the profile, so the references are untouched.
+- **Verification (local, Linux):** svelte-check 0/0; Vitest 722 passed; Playwright 375 passed / 37 skipped (visual, CI-only); UI build within budget.
+
 ## Security update (R220) - 2026-12-08
 
 - **User request:** Thread A of the 2026-12-08 run plan: patch the Rust crates the 2026-12-04 Audit flagged; self-merge authorized for this PR alone once checks, CI, a clean Audit and the rules review hold.

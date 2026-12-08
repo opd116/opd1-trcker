@@ -309,3 +309,36 @@ async fn a_request_whose_rank_refresh_fails_ends_failed_not_done() {
     );
     assert_eq!(state_of(&h, OTHER), Some(MoreInfoState::Failed));
 }
+
+#[tokio::test]
+async fn a_request_waits_behind_the_live_cards_own_sync() {
+    // Review L4: the live worker still has cards to sync (Agent Select just
+    // began): the request's ~22 calls wait for it instead of competing.
+    let h = harness().await;
+    h.st.set_session(Some(h.session.clone()));
+    comp_answers(&h, OTHER).await;
+    let worker = {
+        let mut live = lock(&h.st.live);
+        live.stage = Stage::Pregame;
+        live.slots = vec![Slot {
+            roster: roster("ally", false),
+            db: PlayerDb::default(),
+        }];
+        live.try_start_worker().expect("the live sync has work")
+    };
+
+    crate::more_info::request(&h.st, OTHER);
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    assert_eq!(count(&h.server, "GET", &comp_of(OTHER)).await, 0, "waits");
+
+    {
+        let mut live = lock(&h.st.live);
+        live.synced.insert("ally".to_string());
+        live.release_worker(worker);
+    }
+    wait_until("the request is done", || {
+        state_of(&h, OTHER) == Some(MoreInfoState::Done)
+    })
+    .await;
+    assert_eq!(count(&h.server, "GET", &comp_of(OTHER)).await, 1);
+}

@@ -3,7 +3,8 @@
 //! (`commands::player_details`, `sync: false`): its competitive updates, up
 //! to 20 match-details and the rank refresh are asked only when the user
 //! presses the profile's button. Requests wait in one queue and run one at a
-//! time, behind the live cards' own requests and the request holds
+//! time, behind the live cards' own sync (review L4: a request starts once the
+//! live worker has no card left to sync, or after 30 s) and the request holds
 //! (`RiotSession`'s throttle: a hold is waited out, `Retry-After` in full).
 //!
 //! Each player's request has a state the UI follows (`"moreInfo"` events, the
@@ -21,7 +22,7 @@ use opd1_core::wire::{MoreInfo, MoreInfoMap, MoreInfoState};
 use crate::commands::{sync_and_refresh, DETAILS_HOLD_RERUNS};
 use crate::logbuf::short;
 use crate::rank_retry::HOLD_SLACK;
-use crate::state::{now_ms, AppState, SyncClaimed};
+use crate::state::{lock, now_ms, AppState, SyncClaimed};
 use crate::sync::DetailsSync;
 
 /// The first failure's wait before the button takes a click again; each
@@ -197,6 +198,10 @@ async fn worker(st: Arc<AppState>) {
 /// again after a request hold at most [`DETAILS_HOLD_RERUNS`] times. `true`
 /// when it got the player's data, or found it synced in the last 120 s.
 async fn run(st: &Arc<AppState>, puuid: &str, epoch: u64) -> bool {
+    behind_the_live_cards(st).await;
+    if st.more_info_epoch() != epoch {
+        return false;
+    }
     let mut reruns = 0;
     loop {
         match claim(st, puuid, epoch).await {
@@ -234,6 +239,28 @@ async fn run(st: &Arc<AppState>, puuid: &str, epoch: u64) -> bool {
                 }
             }
         }
+    }
+}
+
+/// Review L4: the longest a request waits for the live cards' own sync.
+const LIVE_WAIT_MAX: Duration = Duration::from_secs(30);
+const LIVE_WAIT_STEP: Duration = Duration::from_millis(250);
+
+/// Review L4: while the live worker still has cards to sync (a names, matches
+/// or due rank-retry job), a request waits, so its competitive updates, up to
+/// 20 match-details and rank refresh do not compete with the cards on screen
+/// for the same rate tokens. Bounded: a card that never syncs (a player whose
+/// calls keep failing) holds a request back [`LIVE_WAIT_MAX`] at most.
+async fn behind_the_live_cards(st: &AppState) {
+    let start = tokio::time::Instant::now();
+    while start.elapsed() < LIVE_WAIT_MAX {
+        {
+            let live = lock(&st.live);
+            if !(live.worker_running() && live.live_job_pending()) {
+                return;
+            }
+        }
+        tokio::time::sleep(LIVE_WAIT_STEP).await;
     }
 }
 

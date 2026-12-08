@@ -3241,6 +3241,51 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn the_range_by_its_presence_is_the_menus_and_no_match() {
+        // The real presence names the Range (`provisioningFlow`): the app
+        // stays in the Lobby, asks core-game nothing, and nothing is paused:
+        // the match that ended just before is still the one that just ended
+        // (its names fill), and the backfill may run.
+        let h = harness().await;
+        let private = BASE64.encode(
+            json!({"matchPresenceData": {"sessionLoopState": "INGAME",
+                     "provisioningFlow": "ShootingRange", "matchMap": "/Game/Maps/Poveglia/Range",
+                     "queueId": "competitive"},
+                   "partyPresenceData": {"partyId": "party-1"}})
+            .to_string(),
+        );
+        Mock::given(method("GET"))
+            .and(path("/chat/v4/presences"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "presences": [{"puuid": ME, "product": "valorant", "private": private}]
+            })))
+            .with_priority(1)
+            .mount(&h.server)
+            .await;
+        lock(&h.st.live).match_end_ms = Some(1_000);
+        let mut poller = Poller::held(h.st.clone());
+        poller.stage = Stage::Menus;
+        poller.presence_stage = Stage::Menus;
+        poller.party_key = mocked_party_key();
+        poller.presence_tick(&h.session).await.unwrap();
+
+        assert_eq!(poller.stage, Stage::Menus);
+        let (in_match, match_end) = {
+            let live = lock(&h.st.live);
+            (live.in_match, live.match_end_ms)
+        };
+        assert!(!in_match, "no match running");
+        assert_eq!(match_end, Some(1_000), "the last match end stays");
+        assert!(
+            !requests(&h.server)
+                .await
+                .iter()
+                .any(|r| r.url.path().starts_with("/core-game/")),
+            "core-game asked nothing"
+        );
+    }
+
+    #[tokio::test]
     async fn the_range_is_no_match_its_end_keeps_the_recap_and_the_follow_up() {
         // Core-game answers the Range like a match: the user alone on the
         // Range map. It shows the Lobby roster, and leaving it neither

@@ -215,9 +215,12 @@ export async function openScene(page: Page, scene: string, params: Record<string
   if (opts.clock === "manual") await pauseHere(page);
 }
 
-/** Every screen, drawer and scoreboard has its data: nothing under #app is `aria-busy="true"` any more. */
+/**
+ * Every screen, drawer and scoreboard has its data: nothing under #app is `aria-busy="true"` any more. A profile's
+ * `Request more information` (R216) is not the page's own data: its button stays busy while the request runs.
+ */
 export async function waitIdle(page: Page): Promise<void> {
-  await page.waitForFunction(() => document.querySelector('#app [aria-busy="true"]') === null);
+  await page.waitForFunction(() => document.querySelector('#app [aria-busy="true"]:not(button.more)') === null);
 }
 
 /**

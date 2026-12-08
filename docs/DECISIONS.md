@@ -1584,6 +1584,13 @@ Every ruling made while building OPD1 TRCKER, in number order (R1 to R176). Each
 - **Not changed (measured, already light):** the presence poll (every 2 s while VALORANT runs, 5 s while it does not; a few KB to tens of KB of JSON), the radar, dot and shimmer animations (compositor transforms only, and stopped while hidden), the live-state emit (deduplicated by bytes).
 - **Status:** active.
 
+### R220 - Security update of the Rust crates (2026-12-08)
+
+- **What:** rusqlite 0.40 → 0.41 (libsqlite3-sys 0.39.1, bundled SQLite 3.54.1; RUSTSEC-2026-0459), cookie 0.18.3 (RUSTSEC-2026-0594), url 2.5.9 (RUSTSEC-2026-0592), rustix 1.1.6 and tokio 1.54.1 (the "unsound" warnings), and serde_json 1.0.157 (RUSTSEC-2026-0649, -0650, -0659, published after the 2026-12-04 Audit run and found by the Audit dispatched on the branch). Cargo.toml and Cargo.lock only; rusqlite 0.41 forced no code change. The "unmaintained" warnings stay: they have no fix.
+- **Proof:** `crates/core/tests/db_upgrade.rs` opens two fixtures written by the previous build's SQLite 3.53.2 (a migration-1 database and a current WAL database; the header's writer version is asserted): both open, the v1 one migrates to 4, History, Saved players, notes and stored names read back, and new writes survive a reopen.
+- **Why:** the user's plan (2026-12-08), Thread A, with a one-time authorization to self-merge this pull request with a merge commit once the checks, CI, a clean Audit and the rules review hold.
+- **Status:** active.
+
 ## User decisions index
 
 Each row is a dated block of `docs/requirements-raw.md`, in file order. That file is the source of truth for the user's wishes; never reword it, only append supersession markers.
@@ -1613,3 +1620,4 @@ Each row is a dated block of `docs/requirements-raw.md`, in file order. That fil
 | 2026-12-07 | `2026-12-07 — الـ party ما يطلع أحيانًا (R218)` | Duos, trios and duo+duo sometimes not shown on either team; fixed by the party-id rule over the last two shared matches, the fetch order and the spine through rows between members (R218). |
 | 2026-12-08 | `2026-12-08 — تحسينات وتخفيف بدون رجوع للمستخدم (R219)` | Keep improving, fixing and testing on your own, lighter on performance; decide by yourself (R219). |
 | 2026-12-08 | `2026-12-08 — دورتين زيادة (R216 ينبني)` | Two more rounds of improvements and fixes on Claude's own judgment; the deferred `Request more information` button is built in the first (R216 active). |
+| 2026-12-08 | `2026-12-08 — تحديث أمني للمكتبات (R220)` | Security update of the Rust crates (rusqlite 0.41 / SQLite 3.54.1, cookie, url, rustix, tokio, serde_json); one-time self-merge authorization for that PR (R220). |

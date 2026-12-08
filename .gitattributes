@@ -10,4 +10,5 @@
 *.icns binary
 *.woff2 binary
 *.sqlite binary
+*.db binary
 *.zip binary

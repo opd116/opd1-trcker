@@ -93,11 +93,12 @@ const ROSTER_RETRY_FLAT: Duration = Duration::from_secs(2);
 const ROSTER_RETRY_FLAT_TRIES: u32 = 5;
 const ROSTER_RETRY_BASE: Duration = Duration::from_secs(3);
 const ROSTER_RETRY_MAX: Duration = Duration::from_secs(30);
-/// After a match ends, Riot needs a moment to publish it: re-sync the party
+/// After a match ends, Riot needs a moment to publish it: re-sync the user
 /// at about +10, +20, +40, +80 and +160 s (each gap is the delay since the
 /// previous check) until the ended match has landed (R48: for competitive,
-/// its `comp_updates` row — RR/rank — not just its details; R164). Each check
-/// is one DB lookup plus the existing re-sync, and the first success stops it.
+/// its `comp_updates` row — RR/rank — not just its details; R164), then the
+/// party once (review M3). Each check is one DB lookup plus that re-sync, and
+/// the first success stops it.
 const POST_MATCH_DELAYS: [Duration; 5] = [
     Duration::from_secs(10),
     Duration::from_secs(10),
@@ -1903,9 +1904,9 @@ impl Poller {
 
     /// A match ended: once Riot has published it, the user's party needs a
     /// re-sync (their last-5/RR changed). Checks whether the ended match
-    /// is in the DB yet; if not, re-syncs the user and their party (in
-    /// whatever stage is shown: a quick requeue carries the check into Agent
-    /// Select and In Game, R48) and tries again later.
+    /// is in the DB yet; if not, re-syncs the user (in whatever stage is
+    /// shown: a quick requeue carries the check into Agent Select and In
+    /// Game, R48) and tries again later; once it has, the party once.
     async fn post_match_check(&mut self, session: &Arc<RiotSession>) {
         let Some(pm) = self.post_match.take() else {
             return;
@@ -1920,25 +1921,37 @@ impl Poller {
             .db(move |repo| match_landed(repo.conn(), &me, &id, competitive))
             .await
             .unwrap_or(true);
+        // Review M3: only the user's own row says whether the match landed,
+        // so only the user is re-synced until it has (a 5-stack re-synced at
+        // every attempt drained the `mmr` burst). Then the party members once:
+        // Riot publishes their rows with the user's. Landed at the first
+        // check, the Lobby's own sync already had it: nothing to do.
         if landed {
+            if pm.attempt > 0 {
+                let mut live = lock(&self.st.live);
+                let party: Vec<String> = live
+                    .slots
+                    .iter()
+                    .filter(|s| s.roster.is_self_party && s.roster.puuid != me_now)
+                    .map(|s| s.roster.puuid.clone())
+                    .collect();
+                for p in party {
+                    live.synced.remove(&p);
+                    live.party_ready.remove(&p);
+                }
+                drop(live);
+                self.ensure_worker(session);
+            }
             return;
         }
         log::info!(
-            "match {} not published yet; re-syncing party",
+            "match {} not published yet; re-syncing the user",
             short(&pm.match_id)
         );
         {
             let mut live = lock(&self.st.live);
-            let party: Vec<String> = live
-                .slots
-                .iter()
-                .filter(|s| s.roster.is_self_party || s.roster.puuid == me_now)
-                .map(|s| s.roster.puuid.clone())
-                .collect();
-            for p in party {
-                live.synced.remove(&p);
-                live.party_ready.remove(&p);
-            }
+            live.synced.remove(&me_now);
+            live.party_ready.remove(&me_now);
         }
         self.ensure_worker(session);
         let next = pm.attempt + 1;
@@ -3464,6 +3477,80 @@ mod tests {
             "no match end on record"
         );
         assert!(!poller.in_range);
+    }
+
+    #[tokio::test]
+    async fn the_follow_up_re_syncs_only_the_user_until_the_match_lands_then_the_party_once() {
+        // Review M3: only the user's own row says whether the match landed, so
+        // only the user is re-synced while it has not. Once it has, the party
+        // members are re-synced once (their rows are as new as the user's).
+        let h = harness().await;
+        let mut poller = Poller::held(h.st.clone());
+        poller.stage = Stage::Menus;
+        {
+            let mut live = lock(&h.st.live);
+            live.stage = Stage::Menus;
+            let mut mate = roster("mate", false);
+            mate.is_self_party = true;
+            live.slots = vec![
+                Slot {
+                    roster: roster(ME, false),
+                    db: PlayerDb::default(),
+                },
+                Slot {
+                    roster: mate,
+                    db: PlayerDb::default(),
+                },
+            ];
+            live.synced.insert(ME.to_string());
+            live.synced.insert("mate".to_string());
+        }
+        poller.post_match = Some(PostMatch {
+            match_id: "m-ended".into(),
+            competitive: true,
+            due: Instant::now(),
+            attempt: 0,
+        });
+
+        poller.post_match_check(&h.session).await;
+        {
+            let live = lock(&h.st.live);
+            assert!(!live.synced.contains(ME), "the user is re-synced");
+            assert!(live.synced.contains("mate"), "the party waits");
+        }
+        assert_eq!(poller.post_match.as_ref().map(|p| p.attempt), Some(1));
+
+        // Still not landed: again only the user.
+        lock(&h.st.live).synced.insert(ME.to_string());
+        poller.post_match_check(&h.session).await;
+        assert!(lock(&h.st.live).synced.contains("mate"));
+
+        // The user's re-sync stored the match's RR row: the party, once.
+        lock(&h.st.live).synced.insert(ME.to_string());
+        h.st.db(|repo| {
+            repo.upsert_comp_updates(
+                ME,
+                &[opd1_core::db::repo::CompUpdateRow {
+                    match_id: "m-ended".into(),
+                    season_id: "act".into(),
+                    tier_after: 10,
+                    tier_before: Some(10),
+                    rr_after: 50,
+                    rr_earned: 20,
+                    map_id: None,
+                    start_ms: 1,
+                }],
+            )
+        })
+        .await
+        .unwrap();
+        poller.post_match_check(&h.session).await;
+        {
+            let live = lock(&h.st.live);
+            assert!(live.synced.contains(ME), "the user is current");
+            assert!(!live.synced.contains("mate"), "the party, once");
+        }
+        assert!(poller.post_match.is_none(), "done");
     }
 
     #[tokio::test]

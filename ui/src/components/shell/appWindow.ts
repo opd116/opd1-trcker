@@ -1,24 +1,20 @@
 // The Tauri window behind the custom title bar (window `decorations: false`). In the DEV browser there is no Tauri:
 // every call is a no-op.
-import { isTauri } from "@tauri-apps/api/core";
-import { getCurrentWindow, type Window } from "@tauri-apps/api/window";
+//
+// Lightness (R219): the two calls go straight to Tauri's window plugin, exactly as `getCurrentWindow().minimize()` /
+// `.close()` do, so `@tauri-apps/api/window` (its Window class carries every window method, with `dpi` and `image`)
+// stays out of the startup bundle.
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { reportError } from "../../lib/uilog";
 
-function current(): Window | null {
-  if (!isTauri()) return null;
-  try {
-    return getCurrentWindow();
-  } catch (err) {
-    reportError("window", err);
-    return null;
-  }
-}
+/** The app's one window (`src-tauri/tauri.conf.json`). */
+export const WINDOW_LABEL = "main";
 
-const run = (what: string, f: (w: Window) => Promise<unknown>) => {
-  const w = current();
-  if (w) f(w).catch((err: unknown) => reportError(`window ${what}`, err));
+const run = (cmd: "minimize" | "close") => {
+  if (!isTauri()) return;
+  invoke(`plugin:window|${cmd}`, { label: WINDOW_LABEL }).catch((err: unknown) => reportError(`window ${cmd}`, err));
 };
 
-export const minimize = () => run("minimize", (w) => w.minimize());
+export const minimize = () => run("minimize");
 /** Close: Rust decides between quitting and hiding to the tray (the "Close to tray" setting). */
-export const close = () => run("close", (w) => w.close());
+export const close = () => run("close");

@@ -9,22 +9,27 @@
   import { retryOnChange, retryOnNextUpdate } from "./lib/boundary";
   import { cardOpenGuard } from "./lib/clickGuard";
   import { router } from "./lib/router.svelte";
+  import { lazy } from "./lib/lazy.svelte";
   import { live, mystats } from "./lib/stores";
   import { reportError } from "./lib/uilog";
   import Live from "./screens/Live.svelte";
 
-  // Lightness: only Live (the screen the app opens on, and the one a match brings it back to) is in the startup bundle.
-  // The other pages load the first time they open; the browser keeps each module after that.
+  // Lightness (R219): only Live (the screen the app opens on, and the one a match brings it back to) is in the startup
+  // bundle. The other pages load the first time they open, and render at once on every later visit.
+  const pageError = (err: unknown) => reportError("page:load", err);
   const pages = {
-    saved: () => import("./screens/Saved.svelte"),
-    history: () => import("./screens/History.svelte"),
-    comp: () => import("./screens/Competitive.svelte"),
-    skins: () => import("./screens/Skins.svelte"),
-    ascii: () => import("./screens/Ascii.svelte"),
-    about: () => import("./screens/About.svelte"),
+    saved: lazy(() => import("./screens/Saved.svelte"), pageError),
+    history: lazy(() => import("./screens/History.svelte"), pageError),
+    comp: lazy(() => import("./screens/Competitive.svelte"), pageError),
+    skins: lazy(() => import("./screens/Skins.svelte"), pageError),
+    ascii: lazy(() => import("./screens/Ascii.svelte"), pageError),
+    about: lazy(() => import("./screens/About.svelte"), pageError),
   } as const;
   // The player profile drawer too: it loads the first time a profile opens.
-  const drawer = () => import("./components/profile/ProfileDrawer.svelte");
+  const drawer = lazy(
+    () => import("./components/profile/ProfileDrawer.svelte"),
+    (err) => reportError("profile:load", err),
+  );
 
   // Ctrl+Shift+L / Ctrl+Shift+D (no UI). Only meaningful with the Rust side present.
   function onkeydown(e: KeyboardEvent) {
@@ -78,14 +83,14 @@
           {:else if router.screen === "settings"}
             <section class="settings-placeholder" aria-label="Settings"><h1>Settings</h1></section>
           {:else}
-            {#await pages[router.screen as keyof typeof pages]()}
+            {@const lazyPage = pages[router.screen as keyof typeof pages]}
+            {@const Page = lazyPage.get()}
+            {#if Page}
+              <Page />
+            {:else}
               <!-- The page's code is on its way (a moment, once): busy, like a page waiting for its data. -->
-              <div class="blank" aria-busy="true"></div>
-            {:then page}
-              <page.default />
-            {:catch err}
-              <div class="blank" {@attach () => reportError("page:load", err)}></div>
-            {/await}
+              <div class="blank" aria-busy={lazyPage.failed ? undefined : "true"}></div>
+            {/if}
           {/if}
           <!-- A quiet empty page: no text. The title bar and the nav rail stay. A crashed page tries again on the next
                update of its data: Competitive on the next My Stats update, any other page on the next live update. -->
@@ -98,13 +103,12 @@
         <!-- The drawer covers <main> only (the design's `position:absolute; inset:0` inside main). A crashed drawer takes
              no room from the page under it, and tries again on the next live update or when another player opens. -->
         <svelte:boundary onerror={(err) => reportError("profile", err)}>
-          {#await drawer()}
-            <div class="gone" aria-busy="true"></div>
-          {:then { default: ProfileDrawer }}
+          {@const ProfileDrawer = drawer.get()}
+          {#if ProfileDrawer}
             <ProfileDrawer puuid={router.profile} />
-          {:catch err}
-            <div class="gone" {@attach () => reportError("profile:load", err)}></div>
-          {/await}
+          {:else}
+            <div class="gone" aria-busy={drawer.failed ? undefined : "true"}></div>
+          {/if}
           {#snippet failed(_error, reset)}
             <div class="gone" {@attach retryOnNextUpdate(reset, live)} {@attach retryOnChange(reset, () => router.profile)}></div>
           {/snippet}

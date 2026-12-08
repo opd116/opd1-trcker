@@ -14,8 +14,13 @@ describe("startup bundle", () => {
   });
 
   it("loads the other pages and the profile drawer on first open", () => {
-    for (const page of LAZY) expect(APP).toContain(`import("./screens/${page}.svelte")`);
-    expect(APP).toContain('import("./components/profile/ProfileDrawer.svelte")');
+    for (const page of LAZY) expect(APP).toContain(`lazy(() => import("./screens/${page}.svelte")`);
+    expect(APP).toContain('() => import("./components/profile/ProfileDrawer.svelte")');
     expect(APP).not.toMatch(/^\s*import\s+ProfileDrawer\s+from/m);
+  });
+
+  it("renders a loaded page or drawer from state inside its boundary, never from an {#await} branch", () => {
+    // A component built in an {#await} branch skips the boundary when its first render throws (lib/lazy.svelte.ts).
+    expect(APP).not.toMatch(/\{#await/);
   });
 });

@@ -66,11 +66,16 @@
   const artUrl = $derived(card?.cardId ? assetUrl("cardWide", card.cardId) : "");
 
   // ── profile_extras (maps, in-your-match chips) ─────────────────────────────────
-  /** Asked again when the player, their newest stored match, or the live stage changes. */
-  const extrasKey = $derived(`${puuid}|${details?.recent[0]?.matchId ?? ""}|${$live?.stage ?? ""}`);
+  /**
+   * Asked again when the player or the live stage changes, and whenever their details change: a sync (the open's own,
+   * or R216's `Request more information`) can store older matches that never move the newest one, and the maps are
+   * built from every stored match of the act.
+   */
+  const extrasKey = $derived(`${puuid}|${$live?.stage ?? ""}`);
   let extrasState = $state<{ puuid: string; data: ProfileExtras | null } | null>(null);
   $effect(() => {
     const key = extrasKey;
+    void details;
     const p = key.slice(0, key.indexOf("|"));
     let gone = false;
     profileExtras(p)
@@ -106,6 +111,13 @@
     if (!more || more.disabled) return;
     requestMoreInfo(puuid).catch((err: unknown) => reportError("request_more_info", err));
   }
+  /** Done: the button goes. A keyboard user's focus was on it: it moves to the panel, inside the dialog. */
+  let moreBtn = $state<HTMLButtonElement | null>(null);
+  $effect.pre(() => {
+    if (more === null && moreBtn !== null && moreBtn === document.activeElement) {
+      void tick().then(() => panel?.focus({ preventScroll: true }));
+    }
+  });
 
   // ── layout (prototype `loadOrder` / `loadCol` / `mapsPad`) ──────────────────────
   /** Encounters: the details' list; while loading, the live card's count says whether to hold a place for it. */
@@ -458,6 +470,7 @@
 
       {#if more}
         <button
+          bind:this={moreBtn}
           type="button"
           class={["more", more.busy && "busy"]}
           aria-disabled={more.disabled}

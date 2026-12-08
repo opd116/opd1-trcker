@@ -231,6 +231,15 @@ pub fn view_stage(stage: Stage, queue_id: Option<&str>) -> Stage {
     }
 }
 
+/// The Range (the practice map). Core-game answers it like a match — the
+/// user alone, provisioning flow `ShootingRange`, map
+/// `/Game/Maps/Poveglia/Range` — but it is no match: it never reaches the
+/// match history, so it gets no In Game board, no recap and no post-match
+/// follow-up.
+pub fn is_range(resp: &CoreGameMatchResponse) -> bool {
+    resp.provisioning_flow.eq_ignore_ascii_case("ShootingRange") || resp.map_id.ends_with("/Range")
+}
+
 /// Fallback when presence carries no usable `queueId`: a core-game roster
 /// where no two players share a `TeamID` (Deathmatch gives every player a
 /// team of their own) is free-for-all. Two players is still a duel-shaped
@@ -1271,6 +1280,30 @@ mod tests {
         );
         dm.players.truncate(2);
         assert!(!is_ffa_roster(&dm), "two players is a duel, not FFA");
+    }
+
+    #[test]
+    fn the_range_is_known_by_its_provisioning_flow_or_its_map() {
+        assert!(!is_range(&coregame()), "a match");
+        let range = |flow: &str, map: &str| -> CoreGameMatchResponse {
+            serde_json::from_value(json!({
+                "MapID": map,
+                "ProvisioningFlow": flow,
+                "Players": [{"Subject": "me", "TeamID": "Blue", "CharacterID": "a3", "PlayerIdentity": identity(false)}]
+            }))
+            .unwrap()
+        };
+        assert!(is_range(&range(
+            "ShootingRange",
+            "/Game/Maps/Poveglia/Range"
+        )));
+        assert!(
+            is_range(&range("", "/Game/Maps/Poveglia/Range")),
+            "the map alone"
+        );
+        assert!(is_range(&range("ShootingRange", "")), "the flow alone");
+        assert!(!is_range(&range("CustomGame", "/Game/Maps/Ascent/Ascent")));
+        assert!(!is_range(&range("Matchmaking", "/Game/Maps/Jam/Jam")));
     }
 
     #[test]

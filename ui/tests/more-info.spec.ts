@@ -40,6 +40,8 @@ test("from a Live card: one press runs the request, the button goes once done an
   await expect(b).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(b).toHaveCount(0);
+  // Its focus moves to the dialog, not out of it.
+  await expect(dialog(page)).toBeFocused();
 
   // Closed and opened again: done stays done.
   await page.keyboard.press("Escape");

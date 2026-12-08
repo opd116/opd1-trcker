@@ -78,6 +78,8 @@ Connected     ── local presence every 2s (5s while VALORANT is closed)
                     PREGAME → ally team   (re-polled every 3s only to pick up agent selections, R39)
                     INGAME  → both teams first, then loadouts (R164)
                     PREGAME / INGAME in a free-for-all queue → stays MENUS (R41)
+                    INGAME on the Range (core-game ProvisioningFlow ShootingRange) → stays MENUS,
+                       party roster kept current; leaving it is no match end
                     INGAME → MENUS = match end: back to Lobby + post-match follow-up
               ── ClientGone / 5 presence errors / VALORANT relaunched under a game-less session ──► Disconnected
 ```

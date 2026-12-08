@@ -21,7 +21,7 @@ use opd1_core::wire::{MoreInfo, MoreInfoMap, MoreInfoState};
 use crate::commands::{sync_and_refresh, DETAILS_HOLD_RERUNS};
 use crate::logbuf::short;
 use crate::rank_retry::HOLD_SLACK;
-use crate::state::{now_ms, AppState};
+use crate::state::{now_ms, AppState, SyncClaimed};
 use crate::sync::DetailsSync;
 
 /// The first failure's wait before the button takes a click again; each
@@ -195,21 +195,24 @@ async fn worker(st: Arc<AppState>) {
 
 /// One request: the Player Details sync (`commands::sync_and_refresh`), run
 /// again after a request hold at most [`DETAILS_HOLD_RERUNS`] times. `true`
-/// when it got the player's data.
+/// when it got the player's data, or found it synced in the last 120 s.
 async fn run(st: &Arc<AppState>, puuid: &str, epoch: u64) -> bool {
-    // Synced in the last 120 s (an open from History or Saved, or an earlier
-    // request before a reset): what is stored is fresh.
-    if !st.claim_details_sync(puuid) {
-        return true;
-    }
     let mut reruns = 0;
     loop {
+        match claim(st, puuid, epoch).await {
+            Claim::Mine => {}
+            Claim::Synced => return true,
+            Claim::Reset => return false,
+        }
         let Some(session) = st.session() else {
             st.release_details_sync(puuid);
             return false;
         };
         match sync_and_refresh(st, &session, puuid).await {
-            Ok(DetailsSync::Done) => return true,
+            Ok(DetailsSync::Done) => {
+                st.finish_details_sync(puuid);
+                return true;
+            }
             Err(_) | Ok(DetailsSync::Failed) => {
                 st.release_details_sync(puuid);
                 return false;
@@ -229,8 +232,44 @@ async fn run(st: &Arc<AppState>, puuid: &str, epoch: u64) -> bool {
                 if st.more_info_epoch() != epoch {
                     return false;
                 }
-                if !st.claim_details_sync(puuid) {
-                    return true;
+            }
+        }
+    }
+}
+
+/// How a request's wait for the sync claim ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Claim {
+    /// The request runs the sync.
+    Mine,
+    /// Synced in the last 120 s (an open from History or Saved, or an
+    /// earlier request): what is stored is fresh.
+    Synced,
+    /// A reset came while it waited: the request is not on record any more.
+    Reset,
+}
+
+/// How often a request waiting for another task's sync looks again without
+/// a wake-up: a sync that never ended (a panic) keeps its claim "running"
+/// until the claim expires.
+const RUNNING_RECHECK: Duration = Duration::from_secs(5);
+
+/// Takes `puuid`'s 120 s sync claim for this request. Another open's sync
+/// running right now is waited for: kept (it got the data) the request is
+/// done; given back (it failed, or a hold stopped it) the request takes the
+/// claim and runs the sync itself. Never reports a running sync as done.
+async fn claim(st: &AppState, puuid: &str, epoch: u64) -> Claim {
+    loop {
+        let ended = st.on_details_sync_end();
+        tokio::pin!(ended);
+        ended.as_mut().enable();
+        match st.try_claim_details_sync(puuid) {
+            SyncClaimed::Mine => return Claim::Mine,
+            SyncClaimed::Synced => return Claim::Synced,
+            SyncClaimed::Running => {
+                let _ = tokio::time::timeout(RUNNING_RECHECK, ended).await;
+                if st.more_info_epoch() != epoch {
+                    return Claim::Reset;
                 }
             }
         }

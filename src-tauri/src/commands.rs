@@ -177,19 +177,22 @@ pub(crate) async fn player_details_with(
         // (R163). The caller still gets its answer; the UI drops it.
         return Ok(details);
     }
+    // R216: from Live, another player's page asks Riot nothing until their
+    // `Request more information` (its sync queues the names then).
+    let session = st.session();
+    let syncs = auto_sync || session.as_ref().is_some_and(|s| s.self_puuid() == puuid);
     // R150: the names this page shows as missing, asked between matches.
-    st.queue_name_fill(details_asks(&details));
+    if syncs {
+        st.queue_name_fill(details_asks(&details));
+    }
 
     if let Some(guard) = resolving {
         // The mark ends before the rebuild, so a name still unknown is `null`.
         crate::details::resolve_skins_in_background(&st, &puuid, guard);
     }
 
-    if let Some(session) = st.session() {
-        // R216: from Live, another player's sync waits for their
-        // `Request more information`.
-        let sync = auto_sync || session.self_puuid() == puuid;
-        if sync && st.claim_details_sync(&puuid) {
+    if let Some(session) = session {
+        if syncs && st.claim_details_sync(&puuid) {
             let puuid = puuid.clone();
             let st = st.clone();
             tauri::async_runtime::spawn(async move {
@@ -229,7 +232,10 @@ pub(crate) async fn details_sync_job(
             return;
         };
         match ended {
-            DetailsSync::Done => return,
+            DetailsSync::Done => {
+                st.finish_details_sync(&puuid);
+                return;
+            }
             DetailsSync::Failed => {
                 st.release_details_sync(&puuid);
                 return;

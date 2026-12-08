@@ -1970,7 +1970,12 @@ pub struct AppState {
     acts: RwLock<ActsState>,
     content: Mutex<ContentFetch>,
     tables: tokio::sync::Mutex<TablesStatus>,
-    details_synced: Mutex<HashMap<String, Instant>>,
+    /// The 120 s Player Details sync claims ([`Self::claim_details_sync`]),
+    /// each marked while its sync still runs (R216: a request that finds a
+    /// running sync waits for its end instead of counting it as done).
+    details_synced: Mutex<HashMap<String, SyncClaim>>,
+    /// Woken when a claimed sync ends, kept or given back (R216).
+    details_sync_ended: tokio::sync::Notify,
     /// R160: players whose Details sync is waiting out a hold to run again
     /// (`commands::details_sync_job`): one waiting job per player.
     details_rerun: Mutex<HashSet<String>>,
@@ -2117,6 +2122,7 @@ impl AppState {
             content: Mutex::new(ContentFetch::default()),
             tables: tokio::sync::Mutex::new(TablesStatus::default()),
             details_synced: Mutex::new(HashMap::new()),
+            details_sync_ended: tokio::sync::Notify::new(),
             details_rerun: Mutex::new(HashSet::new()),
             skins_inflight: Mutex::new(HashMap::new()),
             skins_tried: Mutex::new(None),
@@ -3318,21 +3324,74 @@ impl AppState {
     /// 120 s.
     pub fn release_details_sync(&self, puuid: &str) {
         lock(&self.details_synced).remove(puuid);
+        self.details_sync_ended.notify_waiters();
+    }
+
+    /// The claimed sync got its data: the claim stays for the rest of its
+    /// [`DETAILS_RESYNC_AFTER`] as "synced", no longer "running" (R216).
+    pub(crate) fn finish_details_sync(&self, puuid: &str) {
+        if let Some(c) = lock(&self.details_synced).get_mut(puuid) {
+            c.running = false;
+        }
+        self.details_sync_ended.notify_waiters();
     }
 
     /// `true` (and records now) when `puuid`'s Player Details data hasn't
     /// been synced in the last [`DETAILS_RESYNC_AFTER`].
     pub fn claim_details_sync(&self, puuid: &str) -> bool {
+        self.try_claim_details_sync(puuid) == SyncClaimed::Mine
+    }
+
+    /// [`Self::claim_details_sync`], saying why a claim was refused: a sync
+    /// of `puuid` runs right now, or one got its data in the last
+    /// [`DETAILS_RESYNC_AFTER`] (R216). A claim whose sync never ended (a
+    /// panic) counts as running until it expires.
+    pub(crate) fn try_claim_details_sync(&self, puuid: &str) -> SyncClaimed {
         let mut map = lock(&self.details_synced);
         let now = Instant::now();
-        map.retain(|_, t| now.duration_since(*t) < DETAILS_RESYNC_AFTER);
-        if map.contains_key(puuid) {
-            return false;
+        map.retain(|_, c| now.duration_since(c.at) < DETAILS_RESYNC_AFTER);
+        match map.get(puuid) {
+            Some(c) if c.running => SyncClaimed::Running,
+            Some(_) => SyncClaimed::Synced,
+            None => {
+                map.insert(
+                    puuid.to_string(),
+                    SyncClaim {
+                        at: now,
+                        running: true,
+                    },
+                );
+                log::debug!("details sync claimed for {}", short(puuid));
+                SyncClaimed::Mine
+            }
         }
-        map.insert(puuid.to_string(), now);
-        log::debug!("details sync claimed for {}", short(puuid));
-        true
     }
+
+    /// A future that completes at the next end of a claimed sync (any
+    /// player's). Pin it and `enable()` it before checking the claim, so an
+    /// end that comes in between still wakes it.
+    pub(crate) fn on_details_sync_end(&self) -> tokio::sync::futures::Notified<'_> {
+        self.details_sync_ended.notified()
+    }
+}
+
+/// One player's Player Details sync claim (see [`AppState::claim_details_sync`]).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct SyncClaim {
+    at: Instant,
+    /// Its sync has not ended yet (R216).
+    running: bool,
+}
+
+/// What [`AppState::try_claim_details_sync`] found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SyncClaimed {
+    /// Claimed: the caller runs the sync, then finishes or releases it.
+    Mine,
+    /// Another task's sync of this player runs now.
+    Running,
+    /// Synced in the last 120 s: what is stored is fresh.
+    Synced,
 }
 
 /// Which open of one page (Player Details, or Match Details) is the latest

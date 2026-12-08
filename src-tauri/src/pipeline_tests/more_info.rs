@@ -24,6 +24,11 @@ async fn comp_answers(h: &Harness, puuid: &str) {
         .await;
 }
 
+/// `puuid` waits in the names fill (asked between matches, R150).
+fn name_queued(h: &Harness, puuid: &str) -> bool {
+    lock(&h.st.live).name_fill.iter().any(|a| a.puuid == puuid)
+}
+
 fn state_of(h: &Harness, puuid: &str) -> Option<MoreInfoState> {
     h.st.more_info_snapshot().get(puuid).map(|e| e.state)
 }
@@ -53,6 +58,10 @@ async fn an_open_from_live_asks_riot_nothing_until_the_request_which_runs_once()
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(count(&h.server, "GET", &comp_of(OTHER)).await, 0);
     assert_eq!(state_of(&h, OTHER), None, "nothing asked yet");
+    assert!(
+        !name_queued(&h, OTHER),
+        "no name ask either until the request"
+    );
 
     // Pressed three times: one sync.
     for _ in 0..3 {
@@ -106,6 +115,10 @@ async fn an_open_from_anywhere_else_and_the_users_own_page_still_sync_by_themsel
         }
         assert!(asked > 0, "{p}'s page synced by itself");
     }
+    assert!(
+        name_queued(&h, OTHER),
+        "its missing name is asked as before"
+    );
     assert!(h.st.more_info_snapshot().is_empty(), "no request involved");
 }
 
@@ -189,4 +202,45 @@ async fn a_reset_clears_the_states_and_tells_the_ui() {
     })
     .await;
     assert_eq!(count(&h.server, "GET", &comp_of(OTHER)).await, 1);
+}
+
+#[tokio::test]
+async fn a_request_waits_for_a_running_sync_and_runs_its_own_when_that_one_fails() {
+    let h = harness().await;
+    h.st.set_session(Some(h.session.clone()));
+    comp_answers(&h, OTHER).await;
+    // Another open's sync (History, Saved) holds the claim and still runs.
+    assert!(h.st.claim_details_sync(OTHER));
+    crate::more_info::request(&h.st, OTHER);
+    wait_until("loading", || {
+        state_of(&h, OTHER) == Some(MoreInfoState::Loading)
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(
+        state_of(&h, OTHER),
+        Some(MoreInfoState::Loading),
+        "not done while the other sync runs"
+    );
+    assert_eq!(count(&h.server, "GET", &comp_of(OTHER)).await, 0);
+    // That sync fails and gives its claim back: the request runs its own.
+    h.st.release_details_sync(OTHER);
+    wait_until("done", || state_of(&h, OTHER) == Some(MoreInfoState::Done)).await;
+    assert_eq!(count(&h.server, "GET", &comp_of(OTHER)).await, 1);
+}
+
+#[tokio::test]
+async fn a_request_that_waited_for_a_sync_which_got_the_data_asks_nothing() {
+    let h = harness().await;
+    h.st.set_session(Some(h.session.clone()));
+    comp_answers(&h, OTHER).await;
+    assert!(h.st.claim_details_sync(OTHER));
+    crate::more_info::request(&h.st, OTHER);
+    wait_until("loading", || {
+        state_of(&h, OTHER) == Some(MoreInfoState::Loading)
+    })
+    .await;
+    h.st.finish_details_sync(OTHER);
+    wait_until("done", || state_of(&h, OTHER) == Some(MoreInfoState::Done)).await;
+    assert_eq!(count(&h.server, "GET", &comp_of(OTHER)).await, 0);
 }

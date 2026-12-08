@@ -20,7 +20,13 @@ const ENC = encounterMatchId("mara", 0);
 const A = recentMatchId("fahad", 0);
 const B = recentMatchId("fahad", 1);
 
-type Fake = { __calls: string[]; __closes: string[]; __emit: (event: string, payload: unknown) => void };
+type Fake = {
+  __calls: string[];
+  __closes: string[];
+  /** R216: `player_details`' and `request_more_info`'s arguments, as sent. */
+  __args: string[];
+  __emit: (event: string, payload: unknown) => void;
+};
 
 /** The commands the app sent since `mark`, in order (`match_details` / `player_details` carry their key). */
 const calls = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as Fake).__calls.slice());
@@ -50,6 +56,7 @@ async function bootInTauri(page: Page): Promise<void> {
     w.isTauri = true;
     w.__calls = [];
     w.__closes = [];
+    w.__args = [];
     let n = 0;
     const cbs = new Map<number, (e: unknown) => void>();
     const listeners = new Map<string, number>();
@@ -71,6 +78,7 @@ async function bootInTauri(page: Page): Promise<void> {
         if (cmd.startsWith("plugin:")) return null;
         w.__calls.push(cmd === "match_details" ? `match_details:${args!.matchId}` : cmd === "player_details" ? `player_details:${args!.puuid}` : cmd);
         if (cmd.startsWith("close_")) w.__closes.push(`${cmd}:${JSON.stringify(args ?? null)}`);
+        if (cmd === "player_details" || cmd === "request_more_info") w.__args.push(`${cmd}:${JSON.stringify(args ?? null)}`);
         const table: Record<string, unknown> = {
           meta: d.meta,
           live_state: d.live,
@@ -210,5 +218,45 @@ test.describe("close_details / close_match", () => {
     );
     expect(open).toBe(B);
     await expect(page.locator("main .match .srow")).toHaveCount(10);
+  });
+});
+
+// R216 on the real Tauri path: what the drawer sends and how it follows Rust's `"moreInfo"` events.
+test.describe("Request more information (R216)", () => {
+  const args = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as Fake).__args.slice());
+  const emit = (page: Page, event: string, payload: unknown) =>
+    page.evaluate(([e, p]) => (window as unknown as Fake).__emit(e as string, p), [event, payload] as const);
+  const more = (page: Page) => dialog(page).getByRole("button", { name: "Request more information" });
+
+  test("a Live open asks without a sync; the press sends request_more_info; the events drive the button", async ({ page }) => {
+    await bootInTauri(page);
+    await openDrawer(page, "Mara");
+    expect(await args(page)).toEqual([`player_details:${JSON.stringify({ puuid: MARA, sync: false })}`]);
+    await more(page).click();
+    await expect.poll(() => args(page)).toContain(`request_more_info:${JSON.stringify({ puuid: MARA })}`);
+    await emit(page, "moreInfo", { [MARA]: { state: "loading", retryAtMs: null } });
+    await expect(more(page)).toHaveAttribute("aria-busy", "true");
+    await mark(page);
+    // Done: Rust's rebuilt page arrives as a details event; the maps are asked again with it.
+    const details = detailsFor("mara", SCENES.ingame.live!.players.find((c) => c.puuid === MARA), SCENES.ingame.live!.players);
+    await emit(page, "moreInfo", { [MARA]: { state: "done", retryAtMs: null } });
+    await emit(page, "details", { ...details, topTeammates: details.topTeammates.slice(0, 1) });
+    await expect(more(page)).toHaveCount(0);
+    await expect.poll(async () => (await calls(page)).filter((c) => c === "profile_extras").length).toBe(1);
+  });
+
+  test("an open from another screen syncs by itself and shows no button", async ({ page }) => {
+    await bootInTauri(page);
+    await openScreen(page, "Saved");
+    await page.evaluate(
+      async ({ path, puuid }) => {
+        const { openProfile } = await import(path);
+        openProfile(puuid, null);
+      },
+      { path: "/src/lib/router.svelte.ts", puuid: MARA },
+    );
+    await expect(dialog(page)).toHaveAttribute("aria-busy", "false");
+    expect(await args(page)).toEqual([`player_details:${JSON.stringify({ puuid: MARA, sync: true })}`]);
+    await expect(more(page)).toHaveCount(0);
   });
 });

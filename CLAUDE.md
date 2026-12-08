@@ -41,7 +41,7 @@ The name is spelled `OPD1 TRCKER` on purpose. Never "correct" it to TRACKER.
 - Update `docs/handoff.md` directly before context gets long and at session end. Record the commit, work done, verification, known failures and next task. Keep `docs/requirements-raw.md` updated with new user decisions.
 - Resolve routine typography and spacing from the existing compact tokens and components. Ask the user only about product choices or visual changes that need a decision.
 - Every step is committed with a clear conventional message and pushed to the GitHub repo right away (2026-09-29). Commit explicit paths only (`git commit -m "…" -- <paths>`); never commit temporary design exports or root `*.zip`.
-- Repo files: README.md, CHANGELOG.md (Keep a Changelog; the release section is filled at release from `git log`), docs/ARCHITECTURE.md, docs/DECISIONS.md, docs/design-spec.md, AGENTS.md, LICENSE (proprietary), THIRD-PARTY-NOTICES.md, .editorconfig, .gitattributes.
+- Repo files: README.md, CHANGELOG.md (Keep a Changelog; the release section is filled at release from `git log`), docs/ARCHITECTURE.md, docs/DECISIONS.md, docs/design-spec.md, AGENTS.md, LICENSE (proprietary), THIRD-PARTY-NOTICES.md, .editorconfig, .gitattributes, docs/claude-project.md (the claude.ai project's goal and instructions), `.claude/skills/ship` (checks, CI, installer, report), `.claude/skills/deep-review` (multi-agent review before a big merge), `.claude/agents/rules-reviewer.md` (quick rules check before a PR).
 
 ## Stack (decided, don't revisit without the user)
 

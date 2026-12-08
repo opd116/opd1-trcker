@@ -4,7 +4,14 @@
 
 Read `AGENTS.md`, `CLAUDE.md`, then the relevant user requirements and decisions. No agent plugin, external design folder or special handoff command is required.
 
-## Request more information (R216) - 2026-12-08 (current state)
+## Merge and Claude project - 2026-12-08 (current state)
+
+- **User request:** merge the work, clean up, and prepare the claude.ai project (goal, instructions, agents, workflow) since they don't code.
+- **Done:** PR #19 (`claude/upbeat-clarke-q9k2dk`, Compact + R218 + R219 + R216 + round 2) is merged into `main` with a merge commit after this commit's CI; merged branches are deleted. Project helpers added: `.claude/skills/ship/SKILL.md`, `.claude/skills/deep-review/` (`SKILL.md` + `review.js`, the Workflow script: four reviewers on the diff, then one skeptic per finding; dry-run with stub agents), `.claude/agents/rules-reviewer.md`. The project's goal and instructions to paste are in `docs/claude-project.md`; its environment is the existing `opd1-trcker` cloud environment (setup script already installs the Linux build packages and dependencies).
+- **Facts used (code.claude.com Projects docs):** project threads load the repository's CLAUDE.md, `.claude/skills` and `.claude/agents`; each thread works on its own branch from the default branch and opens a PR when needed; project instructions go to every thread and the project conversation (16,000 characters); `.claude/workflows/` loading is not documented, so the review script lives in the skill and runs through the Workflow tool by `scriptPath`.
+- **Next:** the user's Windows test of the installer (run `48080383094`); new work starts as project threads from `main`.
+
+## Request more information (R216) - 2026-12-08
 
 - **User request:** two more rounds of improvements and fixes on Claude's own judgment. Round 1 builds the deferred R216 button; round 2 is a bug hunt.
 - **Done:** a profile opened from Live or Glance (`router.profileLive`) calls `player_details` with `sync: false`, so no competitive updates, match-details or rank refresh are asked for that player until the drawer's `Request more information` (`ui/src/lib/moreInfo.ts`, `ProfileDrawer.svelte`). Rust keeps one deduplicated queue with one worker (`src-tauri/src/more_info.rs`), the same sync as the page's own (`commands::sync_and_refresh`, holds and Retry-After respected), backoff 15 s doubling to 120 s, states as `"moreInfo"` events (contract golden `more_info.json`), cleared on an account change or a new match start (`poll.rs`). The user's own page and opens from History, Saved, Competitive or a scoreboard sync by themselves as before.

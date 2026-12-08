@@ -43,3 +43,4 @@ Only Windows with VALORANT can verify the real Riot client. Browser fixtures can
 - Do not weaken tests or regenerate screenshot baselines merely to make CI pass.
 - Publish a release only after its exact commit passes the required checks. An installer artifact alone is not a passing release.
 - Update `docs/handoff.md` directly at the end of a session; no slash command, plugin or skill installation is required.
+- Optional helpers in the repo: the `ship` skill (checks, CI, installer link, report), the `deep-review` skill (four reviewers plus a skeptic per finding, through the Workflow tool) and the `rules-reviewer` agent (a quick rules check before a pull request). The claude.ai project's texts live in `docs/claude-project.md`.

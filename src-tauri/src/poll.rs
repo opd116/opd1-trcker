@@ -144,6 +144,26 @@ pub(crate) enum Stop {
     Reconnect(&'static str),
 }
 
+/// Review 2026-12 M2/L5: what a dropped session knew of the match it was in.
+struct DroppedMatch {
+    /// The raw stage at the drop: Agent Select or In Game.
+    stage: Stage,
+    /// In Game: core-game's match id, or the free-for-all's.
+    match_id: Option<String>,
+    /// The id is a free-for-all's (no core-game roster, no follow-up).
+    ffa: bool,
+    /// The presence `queueId` in the match.
+    queue: Option<String>,
+}
+
+impl DroppedMatch {
+    /// The first presence after the reconnect is still this match: the
+    /// same stage, or Agent Select that went on to In Game.
+    fn goes_on_as(&self, now: Stage) -> bool {
+        self.stage == now || (self.stage == Stage::Pregame && now == Stage::Ingame)
+    }
+}
+
 struct PostMatch {
     match_id: String,
     /// Wait for the RR row (`comp_updates`), not just the match (R48).
@@ -330,6 +350,10 @@ pub(crate) struct Poller {
     /// When the next roster retry is due and how many fetches failed so far.
     roster_retry: Option<(Instant, u32)>,
     post_match: Option<PostMatch>,
+    /// Review 2026-12 M2/L5: the match a dropped session was in, for the
+    /// first presence after the reconnect (the same account's): still in it,
+    /// or ended meanwhile (its recap, follow-up and names fill), or a new one.
+    dropped_in_match: Option<DroppedMatch>,
     /// The sync worker's task and the id its claim in `LiveModel` has.
     worker: Option<(JoinHandle<()>, u64)>,
     /// Tests only: `ensure_worker` claims and starts nothing, so a test that
@@ -440,6 +464,7 @@ impl Poller {
             next_pregame: None,
             roster_retry: None,
             post_match: None,
+            dropped_in_match: None,
             worker: None,
             #[cfg(test)]
             hold_worker: false,
@@ -611,6 +636,10 @@ impl Poller {
             switched
         };
         if switched {
+            // Review M1/M2: nor are the previous account's post-match
+            // follow-up and the match its dropped session was in.
+            self.post_match = None;
+            self.dropped_in_match = None;
             // R216: nor are its `Request more information` states.
             self.st.reset_more_info();
             // B2: another account — its My Stats replace the old account's at
@@ -693,6 +722,18 @@ impl Poller {
 
     pub(crate) async fn drop_session(&mut self) {
         self.stop_worker();
+        // Review M2/L5: a drop in a match (not the Range) remembers it for the
+        // first presence after the reconnect. A drop that follows another
+        // (the stage is Closed by then) keeps what the first one knew.
+        if matches!(self.presence_stage, Stage::Pregame | Stage::Ingame) && !self.in_range {
+            let coregame = lock(&self.st.live).coregame_match_id.clone();
+            self.dropped_in_match = Some(DroppedMatch {
+                stage: self.presence_stage,
+                ffa: coregame.is_none() && self.ffa_match_id.is_some(),
+                match_id: coregame.or_else(|| self.ffa_match_id.clone()),
+                queue: self.match_queue.clone(),
+            });
+        }
         // R101: an interrupted run is dropped; the next connect starts over
         // from the stored anchor, which only a finished run moves. B1: the
         // competitive-updates run likewise. R150: the players of the matches
@@ -784,9 +825,8 @@ impl Poller {
             }
         }
         if self
-            .post_match
-            .as_ref()
-            .is_some_and(|p| Instant::now() >= p.due)
+            .post_match_due()
+            .is_some_and(|due| Instant::now() >= due)
         {
             self.post_match_check(session).await;
         }
@@ -830,10 +870,20 @@ impl Poller {
         if let Some((t, _)) = self.roster_retry {
             next = next.min(t);
         }
-        if let Some(p) = &self.post_match {
-            next = next.min(p.due);
+        if let Some(due) = self.post_match_due() {
+            next = next.min(due);
         }
         self.idle_until(next).await;
+    }
+
+    /// When the post-match follow-up is due. Review M1: never while the stage
+    /// is Closed (R137: no worker on a stale session); the first presence
+    /// after a reconnect settles the stage, and VALORANT not running ends it.
+    fn post_match_due(&self) -> Option<Instant> {
+        if self.stage == Stage::Closed {
+            return None;
+        }
+        self.post_match.as_ref().map(|p| p.due)
     }
 
     /// R189: waits `d`, or less when "Retry now" is asked.
@@ -906,6 +956,10 @@ impl Poller {
                 return Ok(());
             }
             GameVerdict::Closed => {
+                // Review M1: VALORANT is not running: nothing to re-sync, even
+                // when a dropped session left the stage Closed already.
+                self.post_match = None;
+                self.dropped_in_match = None;
                 if self.stage != Stage::Closed {
                     log::info!("VALORANT is not running");
                     // R189: the game closed on a free-for-all: its end is the
@@ -935,6 +989,13 @@ impl Poller {
         let Some(presence) = decoded else {
             return Ok(());
         };
+        // Review M2/L5: the first presence after a drop in a match says
+        // whether that match goes on; one that does not has ended (In Game).
+        let dropped = self.dropped_in_match.take();
+        let resumed = dropped
+            .as_ref()
+            .is_some_and(|d| d.goes_on_as(presence.stage));
+        let dropped_end = dropped.filter(|d| !resumed && d.stage == Stage::Ingame);
         // R137: the raw presence, not the view — a free-for-all match keeps
         // the Lobby view (R41) but is still a match. Set before any stage
         // change below starts a worker.
@@ -950,10 +1011,14 @@ impl Poller {
             live.in_match && !was_in_match
         };
         // R216: a new match: the profiles' `Request more information` starts
-        // over (every player may have played since). Only from the menus: a
-        // reconnect leaves the last stage Closed and clears `in_match`, and
-        // the first presence after it, still in the same match, is no new one.
-        if match_started && self.presence_stage == Stage::Menus {
+        // over (every player may have played since). A reconnect leaves the
+        // last stage Closed and clears `in_match`: the first presence after
+        // it is a new match unless the session was dropped in this very one
+        // (review L5).
+        if match_started
+            && (self.presence_stage == Stage::Menus
+                || (self.presence_stage == Stage::Closed && !resumed))
+        {
             self.st.reset_more_info();
         }
 
@@ -963,9 +1028,10 @@ impl Poller {
         // R101: a match just ended. The raw presence, not the shown stage:
         // a free-for-all keeps the Lobby view through the whole match, but
         // its history entry is just as new.
-        let match_ended = self.presence_stage == Stage::Ingame
+        let match_ended = (self.presence_stage == Stage::Ingame
             && presence.stage == Stage::Menus
-            && !self.in_range;
+            && !self.in_range)
+            || (dropped_end.is_some() && presence.stage == Stage::Menus);
         if match_ended {
             // R150: the main trigger of the names fill. On record before the
             // stage change below starts a worker, so the match's details —
@@ -1014,9 +1080,30 @@ impl Poller {
             if let Some(id) = self.ffa_match_id.take() {
                 self.st.set_status(|s| s.recap_match_id = Some(id));
             }
+            // Review M2: the match the session was dropped in ended
+            // meanwhile: its recap, as `change_stage` gives an In Game end.
+            if let Some(id) = dropped_end.as_ref().and_then(|d| d.match_id.clone()) {
+                self.st.set_status(|s| s.recap_match_id = Some(id));
+            }
             // After the stage change above: the Lobby's roster is installed
             // (and its worker running) before the backfill is queued.
             self.begin_backfill(session).await;
+        }
+        // Review M2: and its post-match re-sync (R48), which a quick requeue
+        // carries into Agent Select like any other.
+        if let Some(DroppedMatch {
+            match_id: Some(match_id),
+            ffa: false,
+            queue,
+            ..
+        }) = dropped_end
+        {
+            self.post_match = Some(PostMatch {
+                match_id,
+                competitive: queue.as_deref().is_none_or(|q| q == "competitive"),
+                due: Instant::now() + POST_MATCH_DELAYS[0],
+                attempt: 0,
+            });
         }
         // R189: the queue timer, from the blob already in hand; a match
         // starting (Agent Select, a free-for-all's included) ends the recap.
@@ -4172,6 +4259,8 @@ mod tests {
         let h = harness().await;
         let _presence = switchable_presence(&h, "INGAME", "unrated").await;
         let mut poller = Poller::held(h.st.clone());
+        // The drop comes in the match (review L5: a drop in the menus is not).
+        poller.presence_stage = Stage::Ingame;
         poller.drop_session().await;
         assert_eq!(poller.presence_stage, Stage::Closed);
         lock(&h.st.live).in_match = false;
@@ -4183,6 +4272,153 @@ mod tests {
             h.st.more_info_snapshot().contains_key("someone"),
             "the same match: kept"
         );
+    }
+
+    #[tokio::test]
+    async fn a_new_match_right_after_a_reconnect_between_matches_resets_the_requests() {
+        // Review L5: the client restarted in the menus; the queue popped
+        // before the reconnect, so the first presence after it is Agent
+        // Select. That is a new match: the requests start over.
+        let h = harness().await;
+        let presence = switchable_presence(&h, "MENUS", "unrated").await;
+        let mut poller = Poller::held(h.st.clone());
+        poller.stage = Stage::Menus;
+        poller.presence_stage = Stage::Menus;
+        poller.drop_session().await;
+        lock(&h.st.live).in_match = false;
+        h.st.more_info_update(|r| r.request("someone", 0));
+
+        *presence.lock().unwrap() = ("PREGAME".into(), "unrated".into());
+        poller.presence_tick(&h.session).await.unwrap();
+        assert!(lock(&h.st.live).in_match);
+        assert!(
+            !h.st.more_info_snapshot().contains_key("someone"),
+            "a new match: the requests start over"
+        );
+    }
+
+    /// The local client answers, but VALORANT shows no presence.
+    async fn mock_valorant_absent(h: &Harness) {
+        Mock::given(method("GET"))
+            .and(path("/chat/v4/presences"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({"presences": []})))
+            .with_priority(1)
+            .mount(&h.server)
+            .await;
+    }
+
+    #[tokio::test]
+    async fn a_follow_up_kept_across_a_drop_waits_while_closed_and_ends_with_valorant() {
+        // Review M1: the follow-up survives a dropped session (R48), but it
+        // never starts a worker while the stage is Closed (R137), and the
+        // verdict that VALORANT is not running ends it.
+        let h = harness().await;
+        let mut poller = Poller::held(h.st.clone());
+        poller.post_match = Some(PostMatch {
+            match_id: "m1".into(),
+            competitive: true,
+            due: Instant::now(),
+            attempt: 0,
+        });
+        poller.drop_session().await;
+        assert_eq!(poller.stage, Stage::Closed);
+        poller.next_presence = Instant::now() + Duration::from_secs(3_600);
+        poller.connected_tick(&h.session).await.unwrap();
+        assert_eq!(
+            poller.post_match.as_ref().map(|p| p.attempt),
+            Some(0),
+            "not run while Closed"
+        );
+
+        mock_valorant_absent(&h).await;
+        poller.on_connected(h.session.clone()).await;
+        for _ in 0..3 {
+            poller.presence_tick(&h.session).await.unwrap();
+        }
+        assert!(poller.post_match.is_none(), "VALORANT is not running");
+    }
+
+    #[tokio::test]
+    async fn another_account_drops_the_previous_accounts_follow_up() {
+        // Review M1: the follow-up waits for the previous account's match,
+        // which never lands for this one.
+        let h = harness().await;
+        let mut poller = Poller::held(h.st.clone());
+        poller.post_match = Some(PostMatch {
+            match_id: "m1".into(),
+            competitive: true,
+            due: Instant::now(),
+            attempt: 0,
+        });
+        lock(&h.st.live).set_account(Some("previous-account".into()));
+        poller.on_connected(h.session.clone()).await;
+        assert!(poller.post_match.is_none());
+    }
+
+    /// In Game with core-game's match `m-live`, then the session drops
+    /// (a presence that kept failing, a client restart) and reconnects.
+    async fn dropped_in_game(h: &Harness, queue: &str) -> Poller {
+        let mut poller = Poller::held(h.st.clone());
+        poller.stage = Stage::Ingame;
+        poller.presence_stage = Stage::Ingame;
+        poller.match_queue = Some(queue.into());
+        {
+            let mut live = lock(&h.st.live);
+            live.stage = Stage::Ingame;
+            live.in_match = true;
+            live.coregame_match_id = Some("m-live".into());
+        }
+        poller.drop_session().await;
+        poller.on_connected(h.session.clone()).await;
+        poller
+    }
+
+    #[tokio::test]
+    async fn a_match_that_ends_while_the_session_is_dropped_keeps_its_recap_and_follow_up() {
+        // Review M2: the first presence after the reconnect is the menus: the
+        // match the session was dropped in has ended.
+        let h = harness().await;
+        let presence = switchable_presence(&h, "INGAME", "competitive").await;
+        let mut poller = dropped_in_game(&h, "competitive").await;
+        *presence.lock().unwrap() = ("MENUS".into(), "competitive".into());
+        poller.presence_tick(&h.session).await.unwrap();
+
+        assert_eq!(h.st.status().recap_match_id.as_deref(), Some("m-live"));
+        assert_eq!(
+            poller.post_match.as_ref().map(|p| p.match_id.as_str()),
+            Some("m-live"),
+            "the post-match re-sync"
+        );
+        assert!(poller.post_match.as_ref().is_some_and(|p| p.competitive));
+        assert!(lock(&h.st.live).match_end_ms.is_some(), "its names fill");
+    }
+
+    #[tokio::test]
+    async fn a_reconnect_still_in_the_same_match_ends_nothing() {
+        let h = harness().await;
+        let _presence = switchable_presence(&h, "INGAME", "competitive").await;
+        let mut poller = dropped_in_game(&h, "competitive").await;
+        poller.presence_tick(&h.session).await.unwrap();
+        assert_eq!(h.st.status().recap_match_id, None);
+        assert!(poller.post_match.is_none());
+        assert_eq!(lock(&h.st.live).match_end_ms, None);
+    }
+
+    #[tokio::test]
+    async fn another_account_after_the_drop_gets_no_recap_of_the_previous_match() {
+        let h = harness().await;
+        let presence = switchable_presence(&h, "INGAME", "competitive").await;
+        let mut poller = Poller::held(h.st.clone());
+        poller.stage = Stage::Ingame;
+        poller.presence_stage = Stage::Ingame;
+        lock(&h.st.live).coregame_match_id = Some("m-live".into());
+        poller.drop_session().await;
+        lock(&h.st.live).set_account(Some("previous-account".into()));
+        poller.on_connected(h.session.clone()).await;
+        *presence.lock().unwrap() = ("MENUS".into(), "competitive".into());
+        poller.presence_tick(&h.session).await.unwrap();
+        assert_eq!(h.st.status().recap_match_id, None);
+        assert!(poller.post_match.is_none());
     }
 
     #[tokio::test]

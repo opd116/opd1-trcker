@@ -1961,6 +1961,9 @@ impl CarriedHolds {
     }
 }
 
+/// Review M4: how long a match-details 404 keeps a sync from asking again.
+pub const DETAILS_404_PAUSE: Duration = Duration::from_secs(10 * 60);
+
 pub struct AppState {
     sink: Box<dyn EventSink>,
     repo: Arc<Mutex<Repo>>,
@@ -2002,10 +2005,11 @@ pub struct AppState {
     /// want the same match at once, and it is downloaded once.
     details_inflight: Mutex<HashMap<String, tokio::sync::watch::Sender<()>>>,
     /// R165: match ids Riot answered 404 for (`sync::fetch_missing_details_full`
-    /// records them). Read only by the waiter recheck there: a task that waited
-    /// on another's download of such an id does not count it as missing.
-    /// Bounded; it does not stop a later sync from asking for the id again.
-    details_404: Mutex<HashSet<String>>,
+    /// records them). Read by the waiter recheck there (a task that waited
+    /// on another's download of such an id does not count it as missing).
+    /// Bounded. Review M4: a later sync skips the id for
+    /// [`DETAILS_404_PAUSE`] ([`AppState::details_404_recent`]).
+    details_404: Mutex<HashMap<String, Instant>>,
     /// The Match Details the UI has open, if any (R150): replaced by the next
     /// `match_details` call, dropped when the Player Details is opened again
     /// (Back from the match). The UI has no signal for leaving the match
@@ -2128,7 +2132,7 @@ impl AppState {
             skins_tried: Mutex::new(None),
             open_details: Mutex::new(None),
             details_inflight: Mutex::new(HashMap::new()),
-            details_404: Mutex::new(HashSet::new()),
+            details_404: Mutex::new(HashMap::new()),
             open_match: Mutex::new(None),
             details_gate: Mutex::new(OpenGate::default()),
             match_gate: Mutex::new(OpenGate::default()),
@@ -3031,12 +3035,22 @@ impl AppState {
         if set.len() >= 512 {
             set.clear();
         }
-        set.insert(match_id.to_string());
+        set.insert(match_id.to_string(), Instant::now());
     }
 
     /// R165: this match answered 404 earlier ([`Self::note_details_404`]).
     pub fn details_404(&self, match_id: &str) -> bool {
-        lock(&self.details_404).contains(match_id)
+        lock(&self.details_404).contains_key(match_id)
+    }
+
+    /// Review M4: this match answered 404 less than [`DETAILS_404_PAUSE`]
+    /// ago: a sync does not ask for it again (each Lobby return, post-match
+    /// attempt and profile sync of the player did). After the pause it is
+    /// asked once more, in case Riot's answer was a passing one.
+    pub fn details_404_recent(&self, match_id: &str) -> bool {
+        lock(&self.details_404)
+            .get(match_id)
+            .is_some_and(|at| at.elapsed() < DETAILS_404_PAUSE)
     }
 
     /// `true` once after each [`Self::queue_name_fill`]: the poll loop calls

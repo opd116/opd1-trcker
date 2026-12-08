@@ -570,9 +570,11 @@ async fn fetch_missing_details_asking(
     if ids.is_empty() {
         return Ok(DetailsFetch::default());
     }
-    let Some(missing) = st.db(move |repo| repo.new_match_ids(&ids)).await else {
+    let Some(mut missing) = st.db(move |repo| repo.new_match_ids(&ids)).await else {
         return Ok(DetailsFetch::default());
     };
+    // Review M4: Riot just said it no longer has these (404, terminal).
+    missing.retain(|id| !st.details_404_recent(id));
     if missing.is_empty() {
         return Ok(DetailsFetch::default());
     }

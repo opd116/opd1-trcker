@@ -772,3 +772,21 @@ async fn the_history_matches_party_detection_reads_are_downloaded_before_the_com
     );
     assert!(lock(&h.st.live).party_ready.contains(OTHER));
 }
+
+#[tokio::test]
+async fn a_match_details_404_is_not_asked_again_by_the_next_sync() {
+    // Review M4: Riot no longer has the match; every later sync of the same
+    // player (each Lobby return, each post-match attempt, each profile sync)
+    // used to ask for it again.
+    let h = harness().await;
+    let gone = "/match-details/v1/matches/m-gone";
+    fails(&h, "GET", gone, 404, None).await;
+    for _ in 0..3 {
+        let fetched =
+            crate::sync::fetch_missing_details_full(&h.st, &h.session, vec!["m-gone".into()])
+                .await
+                .unwrap();
+        assert!(!fetched.failed, "a 404 is terminal, not a failure");
+    }
+    assert_eq!(count(&h.server, "GET", gone).await, 1, "asked once");
+}

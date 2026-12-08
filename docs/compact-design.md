@@ -52,6 +52,10 @@ After rank/stats, show Encounters first when any are stored/expected, then Top t
 - **Header headroom:** RecentTable map area retains at least 48px headroom with no clipped descenders.
 - **Responsive fallback:** Below 600px drawer width the single-column fallback stacks sections in identical priority sequence, preserving focus across resize without node remounting. Personal notes, loadout, all data, keyboard access, and scoreboard navigation rules are preserved.
 
+## Request more information (R216)
+
+A profile opened from Live or Glance shows, between the rank card and the sections, one full-width 38px accent button (`--accent` fill, `--on-accent` text, Barlow Semi Condensed 600 14px, 8px radius) reading `Request more information`. Queued or loading: `--accent-soft` fill with an `--accent-line` ring, `--accent-pale` text and a 13px spinner (`opdSweep`; static under reduced motion), `aria-busy` and `aria-disabled`. Failed: the same quiet look reading `Try again` with a circular-arrow icon, taking a press only once its backoff is over. Done: the button is gone. The user's own page and profiles opened from other screens have no button. The tooltip says what the state means; no other status text.
+
 ## Verification boundaries
 
 `ui/playwright.compact.config.ts` isolates the compact acceptance suite on port 4187. Existing functional tests protect account changes, navigation, lists and actions. **R211:** the user approved the entire Compact design and chose it over the historical v2 comparison. Active visual references move to `ui/tests/baselines/compact/`, covering both normal sizes and square Glance in the pinned Playwright image; root-level v2 files remain unchanged as history. Keep screenshot tolerance, image-readiness checks, and functional/privacy assertions strong; missing required Compact references fail CI. This authorized migration is not permission to suppress real failures.

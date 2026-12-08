@@ -9,13 +9,14 @@
 -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { profileExtras } from "../../lib/api";
-  import { isSaved, marks, NOTE_MAX_CHARS, noteOf, setNote, settings, toggleSaved } from "../../lib/appdata.svelte";
+  import { profileExtras, requestMoreInfo } from "../../lib/api";
+  import { isSaved, marks, moreInfo, NOTE_MAX_CHARS, noteOf, setNote, settings, toggleSaved } from "../../lib/appdata.svelte";
   import { assetUrl } from "../../lib/assets";
   import { retryBg, retryImg } from "../../lib/imgRetry";
   import { agentName } from "../../lib/meta";
+  import { MORE_RETRY_LABEL, moreButton } from "../../lib/moreInfo";
   import { nameView, partyChip, statCells } from "../../lib/profile";
-  import { closeProfile, go } from "../../lib/router.svelte";
+  import { closeProfile, go, router } from "../../lib/router.svelte";
   import { live, meta, myStatsForSelf, openDetails } from "../../lib/stores";
   import { tip } from "../../lib/tooltip.svelte";
   import type { PlayerCard, ProfileExtras } from "../../lib/types";
@@ -86,6 +87,25 @@
   });
   /** undefined while the first answer for this player is pending, null when it failed. */
   const extras = $derived(extrasState?.puuid === puuid ? extrasState.data : undefined);
+
+  // ── R216: Request more information ─────────────────────────────────────────────
+  // A profile opened from Live shows what is stored; Riot is asked for the rest only through this button. Its state
+  // lives in Rust (one queue for every player), so it survives a close or another player's profile; the data itself
+  // arrives through the open page's own refresh.
+  let moreNow = $state(Date.now());
+  const moreEntry = $derived($moreInfo[puuid]);
+  const more = $derived(router.profileLive && card && !isSelf ? moreButton(moreEntry, moreNow) : null);
+  // A failure's backoff ends: the button takes a click again.
+  $effect(() => {
+    const at = moreEntry?.state === "failed" ? moreEntry.retryAtMs : null;
+    if (at === null || at === undefined) return;
+    const t = setTimeout(() => (moreNow = Date.now()), Math.max(0, at - Date.now()) + 50);
+    return () => clearTimeout(t);
+  });
+  function askMore() {
+    if (!more || more.disabled) return;
+    requestMoreInfo(puuid).catch((err: unknown) => reportError("request_more_info", err));
+  }
 
   // ── layout (prototype `loadOrder` / `loadCol` / `mapsPad`) ──────────────────────
   /** Encounters: the details' list; while loading, the live card's count says whether to hold a place for it. */
@@ -435,6 +455,23 @@
 
     <div bind:this={body} class="body" onscroll={onScroll}>
       <RankCard {card} {stats} note={isSelf ? "" : note} />
+
+      {#if more}
+        <button
+          type="button"
+          class={["more", more.busy && "busy"]}
+          aria-disabled={more.disabled}
+          aria-busy={more.busy}
+          use:tip={more.tip}
+          onclick={askMore}
+        >
+          {#if more.busy}<span class="spin" aria-hidden="true"></span>{:else if more.label === MORE_RETRY_LABEL}<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+              ><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v3h-3" /></svg
+            >{:else}<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+              ><path d="M8 2.5v8M4.5 7.5L8 11l3.5-3.5M3 13.5h10" /></svg
+            >{/if}{more.label}
+        </button>
+      {/if}
 
       {#if isSelf}
         <div class="notes">
@@ -806,6 +843,48 @@
 
   .pok:hover {
     background: var(--accent-hover);
+  }
+
+  /* ── R216: Request more information ── */
+  .more {
+    flex: none;
+    height: 38px;
+    border-radius: 8px;
+    border: none;
+    background: var(--accent);
+    color: var(--on-accent);
+    font: 600 14px/1 var(--font);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+  }
+
+  .more:hover {
+    background: var(--accent-hover);
+  }
+
+  .more[aria-disabled="true"] {
+    background: var(--accent-soft);
+    color: var(--accent-pale);
+    box-shadow: inset 0 0 0 1px var(--accent-line);
+    cursor: default;
+  }
+
+  .spin {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    border: 2px solid var(--accent-line);
+    border-top-color: currentColor;
+    animation: opdSweep 0.8s linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .spin {
+      animation: none;
+    }
   }
 
   /* ── body ── */

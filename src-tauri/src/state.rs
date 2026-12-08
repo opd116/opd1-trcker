@@ -30,7 +30,7 @@ use opd1_core::model::{
 use opd1_core::party::detect_parties;
 use opd1_core::presence::Stage;
 use opd1_core::stats::Act;
-use opd1_core::wire::{AppStatus, PlayerMarks, Settings};
+use opd1_core::wire::{AppStatus, MoreInfoMap, PlayerMarks, Settings};
 use opd1_riot::assets::{AssetCache, Meta};
 use opd1_riot::endpoints::ContentActs;
 use opd1_riot::to_core::{current_rank_from_mmr, seasonal_map_from_mmr};
@@ -1774,6 +1774,8 @@ pub trait EventSink: Send + Sync {
     fn marks(&self, _marks: &PlayerMarks) {}
     /// R189: the stored settings changed (`"settings"`).
     fn settings(&self, _settings: &Settings) {}
+    /// R216: the `Request more information` states changed (`"moreInfo"`).
+    fn more_info(&self, _states: &MoreInfoMap) {}
 }
 
 impl EventSink for AppHandle {
@@ -1822,6 +1824,12 @@ impl EventSink for AppHandle {
     fn settings(&self, settings: &Settings) {
         if let Err(e) = self.emit("settings", settings) {
             log::warn!("emit settings failed: {e}");
+        }
+    }
+
+    fn more_info(&self, states: &MoreInfoMap) {
+        if let Err(e) = self.emit("moreInfo", states) {
+            log::warn!("emit moreInfo failed: {e}");
         }
     }
 }
@@ -2053,6 +2061,10 @@ pub struct AppState {
     /// roster (`name`, `note`). `lib.rs` wires it to the window's
     /// notification; nothing is called while it is unset.
     alert_hook: Mutex<Option<Arc<AlertHook>>>,
+    /// R216: the `Request more information` states and queue. A leaf lock:
+    /// nothing else is taken while it is held (the UI is told under it, so
+    /// two changes can never reach it in the wrong order).
+    more_info: Mutex<crate::more_info::Registry>,
 }
 
 /// R189: the saved-player alert ([`AppState::set_alert_hook`]): the player's
@@ -2133,6 +2145,7 @@ impl AppState {
             retry_requested: AtomicBool::new(false),
             retry_wake: tokio::sync::Notify::new(),
             alert_hook: Mutex::new(None),
+            more_info: Mutex::default(),
         }
     }
 
@@ -2220,6 +2233,36 @@ impl AppState {
         if let Some(hook) = hook {
             hook(name, note);
         }
+    }
+
+    /// R216: runs `f` on the `Request more information` registry; when it
+    /// says the states changed (the `bool`), the UI gets the new states.
+    pub(crate) fn more_info_update<R>(
+        &self,
+        f: impl FnOnce(&mut crate::more_info::Registry) -> (R, bool),
+    ) -> R {
+        let mut registry = lock(&self.more_info);
+        let (out, changed) = f(&mut registry);
+        if changed {
+            self.sink.more_info(&registry.snapshot());
+        }
+        out
+    }
+
+    /// R216: every request's state, for the `more_info` command.
+    pub fn more_info_snapshot(&self) -> MoreInfoMap {
+        lock(&self.more_info).snapshot()
+    }
+
+    /// R216: the registry's reset count (a request that waited out a hold
+    /// stops when a reset came meanwhile).
+    pub(crate) fn more_info_epoch(&self) -> u64 {
+        lock(&self.more_info).epoch()
+    }
+
+    /// R216: an account change or a new match: every request's state goes.
+    pub fn reset_more_info(&self) {
+        self.more_info_update(|r| ((), r.reset()));
     }
 
     /// R189: hands changed marks to the UI.

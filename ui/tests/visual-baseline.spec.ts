@@ -38,6 +38,9 @@ const BASELINES: Baseline[] = [
   { name: "live-glance", what: "Live, square Glance", scene: "ingame", params: { glance: "1" }, size: "glance", images: 23 },
   { name: "profile", what: "the profile drawer (Mara) over Live", scene: "ingame", params: { profile: PUUID.mara! }, images: 71 },
   { name: "profile-hidden", what: "profile without encounters", scene: "details-hidden", images: 1 },
+  // R216: `Request more information` while its request loads, and after a failure (still backing off).
+  { name: "profile-more-loading", what: "profile over Live, more information loading", scene: "ingame", params: { profile: PUUID.mara!, more: "loading" }, images: 71 },
+  { name: "profile-more-failed", what: "profile over Live, more information failed", scene: "ingame", params: { profile: PUUID.mara!, more: "failed" }, images: 71 },
   { name: "saved", what: "Saved players", scene: "closed", params: { screen: "saved" }, images: 4 },
   { name: "history", what: "Match history", scene: "closed", params: { screen: "history" }, images: 33 },
   {

@@ -20,6 +20,10 @@
 //! - [`Collection`] / [`OwnedSkin`] — the Skins screen (`collection`).
 //! - [`ProfileExtras`] — the profile drawer's per-map record and the
 //!   "in your match" chips of its recent rows (`profile_extras`).
+//! - [`MoreInfoMap`] — R216: the profile's `Request more information`
+//!   requests (the `"moreInfo"` event / `more_info` command).
+
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
@@ -351,6 +355,39 @@ pub struct ProfileExtras {
     /// For the player's recent matches (`PlayerDetails.recent`).
     pub live_mates: Vec<LiveMates>,
 }
+
+// ---------------------------------------------------------------------
+// More information (R216)
+// ---------------------------------------------------------------------
+
+/// Where a player's `Request more information` stands. A player with no
+/// entry was never asked for since the last reset (an account change, or a
+/// new match starting): the button shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum MoreInfoState {
+    /// Waiting behind another player's request (one runs at a time).
+    Queued,
+    /// Running: Riot is being asked.
+    Loading,
+    /// Synced: the profile shows what it brought; no button until the next
+    /// reset.
+    Done,
+    /// Riot did not answer (or a hold outlasted the waits): asking again is
+    /// possible from `retry_at_ms`.
+    Failed,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MoreInfo {
+    pub state: MoreInfoState,
+    /// `Failed` only: when the button takes a click again (epoch ms).
+    pub retry_at_ms: Option<i64>,
+}
+
+/// Every player asked about since the last reset, by puuid.
+pub type MoreInfoMap = BTreeMap<String, MoreInfo>;
 
 #[cfg(test)]
 mod tests {

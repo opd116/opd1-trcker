@@ -11,6 +11,8 @@ import {
   type QueueInfo as LiveQueueInfo,
 } from "./contract.shape";
 import type { AppStatus, ConnState, ProfileExtras } from "./types";
+import { MORE_INFO_STATES, moreInfoShapes } from "./contract.shape";
+import type { MoreInfo, MoreInfoState } from "./types";
 import type {
   AppInfo,
   AsciiArt,
@@ -273,6 +275,14 @@ test("R189: the status and profile-extras descriptors agree with types.ts", () =
   expectTypeOf<DescKinds<typeof liveShapes.LiveMates>>().toEqualTypeOf<Kinds<LiveMatesRow>>();
 
   expectTypeOf<(typeof CONN_STATES)[number]>().toEqualTypeOf<ConnState>();
+});
+
+// ── R216: Request more information ──
+test("R216: the more-info descriptor agrees with types.ts", () => {
+  expectTypeOf<keyof typeof moreInfoShapes.MoreInfo>().toEqualTypeOf<keyof MoreInfo>();
+  expectTypeOf<DescFlags<typeof moreInfoShapes.MoreInfo>>().toEqualTypeOf<Flags<MoreInfo>>();
+  expectTypeOf<DescKinds<typeof moreInfoShapes.MoreInfo>>().toEqualTypeOf<Kinds<MoreInfo>>();
+  expectTypeOf<(typeof MORE_INFO_STATES)[number]>().toEqualTypeOf<MoreInfoState>();
 });
 
 // ── R189 (backend-system): the Skins screen (`collection`) ──

@@ -1,10 +1,17 @@
-# Current handoff — 2026-12-07
+# Current handoff — 2026-12-08
 
 ## Read first
 
 Read `AGENTS.md`, `CLAUDE.md`, then the relevant user requirements and decisions. No agent plugin, external design folder or special handoff command is required.
 
-## Lightness pass (R219) - 2026-12-08 (current state)
+## Request more information (R216) - 2026-12-08 (current state)
+
+- **User request:** two more rounds of improvements and fixes on Claude's own judgment. Round 1 builds the deferred R216 button; round 2 is a bug hunt.
+- **Done:** a profile opened from Live or Glance (`router.profileLive`) calls `player_details` with `sync: false`, so no competitive updates, match-details or rank refresh are asked for that player until the drawer's `Request more information` (`ui/src/lib/moreInfo.ts`, `ProfileDrawer.svelte`). Rust keeps one deduplicated queue with one worker (`src-tauri/src/more_info.rs`), the same sync as the page's own (`commands::sync_and_refresh`, holds and Retry-After respected), backoff 15 s doubling to 120 s, states as `"moreInfo"` events (contract golden `more_info.json`), cleared on an account change or a new match start (`poll.rs`). The user's own page and opens from History, Saved, Competitive or a scoreboard sync by themselves as before.
+- **Verification (local, Linux):** cargo fmt/clippy `-D warnings`/test workspace green (registry units, `pipeline_tests::more_info`, poll reset tests); svelte-check 0/0; Vitest green; Playwright `tests/more-info.spec.ts` green; new Compact references `profile-more-loading` / `profile-more-failed`, and `profile` / `profile-hidden` now show the button, so the CI baselines job regenerates them.
+- **Next:** round 2 (independent bug hunt), CI + installer, the user's Windows check (open a profile from Live: no wait for 20 matches; press the button; it finishes; the data appears); merge only on the user's word.
+
+## Lightness pass (R219) - 2026-12-08
 
 - **User request:** keep improving, fixing and testing on your own, especially lightness; decide by yourself.
 - **Measured first:** idle Live, lobby, waiting and profile do no layout or style work between updates (Chromium metrics over 5 s); presence polls are small; images were already downscaled per kind; the WebView was already made invisible while hidden. So the work targets startup and hidden-window memory.

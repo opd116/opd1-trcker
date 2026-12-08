@@ -76,6 +76,7 @@ async function bootInTauri(page: Page): Promise<void> {
           live_state: d.live,
           app_status: d.status,
           get_settings: d.settings,
+          more_info: {},
           player_marks: { saved: [], notes: {}, notSmurf: [] },
           profile_extras: { puuid: args?.puuid, maps: [], liveMates: [] },
           player_details: (d.details as Record<string, unknown>)[args?.puuid ?? ""],

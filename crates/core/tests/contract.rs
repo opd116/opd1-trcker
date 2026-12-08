@@ -1905,6 +1905,35 @@ fn profile_extras_matches_golden() {
     check_golden("profile_extras", &extras);
 }
 
+/// R216: the `"moreInfo"` feed: one player of each state, keyed by puuid.
+fn more_info_value() -> Value {
+    use opd1_core::wire::{MoreInfo, MoreInfoMap, MoreInfoState};
+    let mut map = MoreInfoMap::new();
+    let entry = |state, retry_at_ms| MoreInfo { state, retry_at_ms };
+    map.insert(
+        "11111111-1111-4111-8111-111111111111".into(),
+        entry(MoreInfoState::Queued, None),
+    );
+    map.insert(
+        "22222222-2222-4222-8222-222222222222".into(),
+        entry(MoreInfoState::Loading, None),
+    );
+    map.insert(
+        "33333333-3333-4333-8333-333333333333".into(),
+        entry(MoreInfoState::Done, None),
+    );
+    map.insert(
+        "44444444-4444-4444-8444-444444444444".into(),
+        entry(MoreInfoState::Failed, Some(SEEN_MS + 15_000)),
+    );
+    serde_json::to_value(map).unwrap()
+}
+
+#[test]
+fn more_info_matches_golden() {
+    check_golden("more_info", &more_info_value());
+}
+
 #[test]
 fn r189_live_wire_keys() {
     let statuses = app_statuses_value();

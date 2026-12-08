@@ -453,3 +453,13 @@ export const liveShapes = {
     liveMates: { kinds: ["array"], shape: "LiveMates" },
   } satisfies ShapeOf<ProfileExtras>,
 };
+
+// ── R216: Request more information ────────────────────────────────────────────────────────────────────────────────────
+import type { MoreInfo, MoreInfoState } from "./types";
+
+/** `MoreInfo.state`'s closed set; contract.test-d.ts pins it to `MoreInfoState`. */
+export const MORE_INFO_STATES = ["queued", "loading", "done", "failed"] as const satisfies readonly MoreInfoState[];
+
+export const moreInfoShapes = {
+  MoreInfo: { state: str, retryAtMs: numOrNull } satisfies ShapeOf<MoreInfo>,
+};

@@ -249,6 +249,8 @@ async function bootInTauri(page: Page, start: Start = "ingame"): Promise<void> {
             return structuredClone(d.settings);
           case "player_marks":
             return { saved: [], notes: {}, notSmurf: [] };
+          case "more_info":
+            return {};
           case "my_stats":
             return structuredClone(d.stats[account]);
           case "profile_extras":

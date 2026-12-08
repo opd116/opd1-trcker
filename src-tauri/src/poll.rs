@@ -607,6 +607,8 @@ impl Poller {
             switched
         };
         if switched {
+            // R216: nor are its `Request more information` states.
+            self.st.reset_more_info();
             // B2: another account — its My Stats replace the old account's at
             // once (DB only), not after the asset tables are re-checked below
             // and not after the push's trailing wait either.
@@ -929,14 +931,21 @@ impl Poller {
         // R137: the raw presence, not the view — a free-for-all match keeps
         // the Lobby view (R41) but is still a match. Set before any stage
         // change below starts a worker.
-        {
+        let match_started = {
             let mut live = lock(&self.st.live);
+            let was_in_match = live.in_match;
             live.in_match = matches!(presence.stage, Stage::Pregame | Stage::Ingame);
             if live.in_match {
                 // R150: a match is running, so no match end is on record: the
                 // one that ended before it is history.
                 live.match_end_ms = None;
             }
+            live.in_match && !was_in_match
+        };
+        if match_started {
+            // R216: a new match: the profiles' `Request more information`
+            // starts over (every player may have played since).
+            self.st.reset_more_info();
         }
 
         if presence.stage == Stage::Ingame {
@@ -3935,6 +3944,9 @@ mod tests {
             assert_eq!(live.name_fill.len(), 1);
         }
 
+        // R216: a `Request more information` of the previous account's.
+        h.st.more_info_update(|r| r.request("someone", 0));
+
         let mut poller = Poller::new(h.st.clone());
         poller.on_connected(h.session.clone()).await;
 
@@ -3942,7 +3954,33 @@ mod tests {
         assert!(live.name_fill.is_empty());
         assert_eq!(live.match_end_ms, None);
         drop(live);
+        assert!(h.st.more_info_snapshot().is_empty(), "R216: cleared");
         poller.stop_worker();
+    }
+
+    #[tokio::test]
+    async fn a_new_match_starting_clears_the_more_information_requests() {
+        // R216: the states last from one match start to the next: a tick
+        // inside a match, or back in the menus, keeps them.
+        let h = harness().await;
+        let presence = switchable_presence(&h, "INGAME", "unrated").await;
+        let mut poller = Poller::held(h.st.clone());
+        poller.stage = Stage::Ingame;
+        poller.presence_stage = Stage::Ingame;
+        poller.party_key = mocked_party_key();
+        lock(&h.st.live).stage = Stage::Ingame;
+        lock(&h.st.live).in_match = true;
+        let asked = |st: &AppState| st.more_info_snapshot().contains_key("someone");
+        h.st.more_info_update(|r| r.request("someone", 0));
+
+        poller.presence_tick(&h.session).await.unwrap();
+        assert!(asked(&h.st), "still the same match");
+        *presence.lock().unwrap() = ("MENUS".into(), "unrated".into());
+        poller.presence_tick(&h.session).await.unwrap();
+        assert!(asked(&h.st), "the recap keeps them");
+        *presence.lock().unwrap() = ("PREGAME".into(), "unrated".into());
+        poller.presence_tick(&h.session).await.unwrap();
+        assert!(!asked(&h.st), "a new match");
     }
 
     #[tokio::test]

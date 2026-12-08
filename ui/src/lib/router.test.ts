@@ -47,6 +47,7 @@ describe("router state", () => {
       encFrom: null,
       profile: null,
       lastProfile: null,
+      profileLive: false,
       glance: false,
     });
   });
@@ -91,9 +92,45 @@ describe("profile drawer", () => {
     openProfile("p1");
     expect(router.profile).toBe("p1");
     expect(router.lastProfile).toBe("p1");
-    expect(api.getPlayerDetails).toHaveBeenCalledWith("p1");
+    // From the Live board: no Riot sync until the drawer's `Request more information` (R216).
+    expect(api.getPlayerDetails).toHaveBeenCalledWith("p1", false);
     await flush();
     expect(get(openDetails)).toEqual(details("p1"));
+  });
+
+  it("R216: only an open from the Live board (Glance included) skips the sync and offers the request", () => {
+    openProfile("p1");
+    expect(router.profileLive).toBe(true);
+    closeProfile();
+    expect(router.profileLive).toBe(false);
+    router.glance = true;
+    openProfile("p2");
+    expect(router.profileLive).toBe(true);
+    expect(api.getPlayerDetails).toHaveBeenLastCalledWith("p2", false);
+    router.glance = false;
+    closeProfile();
+    for (const screen of ["saved", "history", "comp"] as const) {
+      go(screen);
+      openProfile(`p-${screen}`);
+      expect(router.profileLive).toBe(false);
+      expect(api.getPlayerDetails).toHaveBeenLastCalledWith(`p-${screen}`, true);
+    }
+    // A scoreboard opened from Live is not the board: its rows' profiles sync by themselves.
+    go("live");
+    openMatch("m1", { from: "recap", focusPuuid: "me" });
+    openProfile("p3");
+    expect(router.profileLive).toBe(false);
+    expect(api.getPlayerDetails).toHaveBeenLastCalledWith("p3", true);
+  });
+
+  it("R216: Back from an encounter's scoreboard reopens a Live profile as a Live profile", () => {
+    openProfile("p1");
+    openMatch("m1", { from: "encounter", focusPuuid: "me" });
+    expect(router.profileLive).toBe(false);
+    backFromMatch();
+    expect(router.profile).toBe("p1");
+    expect(router.profileLive).toBe(true);
+    expect(api.getPlayerDetails).toHaveBeenLastCalledWith("p1", false);
   });
 
   it("opening the same player again fetches nothing; another player swaps without close_details", () => {

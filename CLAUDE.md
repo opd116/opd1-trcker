@@ -27,7 +27,7 @@ The name is spelled `OPD1 TRCKER` on purpose. Never "correct" it to TRACKER.
 | R213 | 2026-11-04 | active | ASCII fits by its real laid-out width (hidden twin, bisected font size, 8px floor) |
 | R214 | 2026-12-03 | active | The GitHub repo is public; nothing secret, no real logs or personal paths |
 | R215 | 2026-12-03 | active | Anonymized real captures under `src-tauri/testdata/captures/` replayed by `pipeline_tests::replay` |
-| R216 | 2026-11-06 | deferred | Profile `Request more information` button instead of auto-loading 20 matches; next, separate step |
+| R216 | 2026-11-06 | active | Profile opened from Live/Glance asks Riot nothing until its `Request more information` (one deduped Rust queue, states survive close, reset on account/new match); built 2026-12-08 |
 | R217 | 2026-12-03 | active | Compact is the app's design on main (replaces v2), with its fixes and tests |
 | R218 | 2026-12-07 | active | Party fix: same `partyId` in any shared match of the last two confirms (any team, custom/warm-up); history details fetched first; spine runs through rows between members, overlapping groups in separate lanes |
 | R219 | 2026-12-08 | active | Lightness pass: pages other than Live and the profile drawer load on first open; WebView2 low memory target while hidden; 520px `mapThumb` for small map boxes |
@@ -104,6 +104,7 @@ The name is spelled `OPD1 TRCKER` on purpose. Never "correct" it to TRACKER.
 - **Loadout:** Vandal, Phantom, Operator, and Sheriff skins, in the equipped chroma. The user's own loadout comes from personalization v3 (`/personalization/v3/players/{puuid}/playerloadout`; v2 returns 404 on every shard, R148).
 - Encounter history with the user (see Smart data).
 - Hero stats: Win%, Games, W / L for the current act; K/D and HS% from the last ≤20 current-act competitive matches (tooltip `Last N competitive · this act`) (R116, user 2026-09-29).
+- (R216) A profile opened from Live (Glance included) is built from what is stored; its Riot sync (competitive updates, up to 20 match-details, the rank refresh) runs only when the user presses `Request more information` (one queue in Rust, one request per player, backoff after a failure; the state survives a close, an account change or a new match clears it). The user's own page and opens from any other screen sync by themselves.
 - Clicking a recent match or an encounter row opens **Match Details** (the design's scoreboard: ACS, K/D/A, +/−, ADR, HS%, half scores, rank per player). Hidden-name rules apply inside it (see Hidden names).
 
 **Competitive data** (the Comp screen, formerly My Stats; scrolling allowed; period is the current act):

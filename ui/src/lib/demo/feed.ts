@@ -7,6 +7,7 @@
 //        &profile=<puuid>                            open the profile drawer
 //        &match=<id>&puuid=<focus>[&from=<MatchFrom>] open the History scoreboard (from defaults to history)
 //        &glance=1                                   glance mode
+//        &more=queued|loading|done|failed            every player's `Request more information` state (demo/moreInfo, R216)
 //   v8 names, still accepted: &route=mystats (→ comp), &route=details&puuid=… (→ drawer),
 //        &route=match&match=…&puuid=…&from=recent|encounter (→ scoreboard, Back reopens the drawer)
 //   keys 1–5 lobby with n players · 6 pregame · 7 ingame · 8 ingame-longnames · 0 closed

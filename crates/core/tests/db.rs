@@ -2516,14 +2516,38 @@ fn a_failed_match_upsert_commits_nothing() {
     assert_eq!((matches, teams, players), (1, 1, 1), "only 'keep' remains");
 }
 
-/// V03: the configured busy behavior is fail-fast (no busy_timeout). A
-/// second writer fails while the first holds a write transaction, then the
-/// same explicit retry succeeds once it is released; the DB stays integral.
+/// Review 2026-12 L9: `open_db` sets the busy timeout itself, 5 s (a write
+/// that meets another connection's transaction waits that long, then fails
+/// with `DatabaseBusy`), so a rusqlite update that changes its own default
+/// changes nothing here.
 #[test]
-fn a_contended_write_fails_fast_and_a_retry_after_release_succeeds() {
+fn open_db_waits_five_seconds_for_a_busy_database() {
+    let tmp = tempfile::NamedTempFile::new().unwrap();
+    let conn = open_db(tmp.path()).unwrap();
+    let ms: i64 = conn
+        .query_row("PRAGMA busy_timeout", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(ms, opd1_core::db::BUSY_TIMEOUT.as_millis() as i64);
+    assert_eq!(
+        opd1_core::db::BUSY_TIMEOUT,
+        std::time::Duration::from_secs(5)
+    );
+}
+
+/// V03: a second writer waits out its busy timeout while the first holds a
+/// write transaction and then fails with `DatabaseBusy`; the same explicit
+/// retry succeeds once it is released; the DB stays integral. (Review L9:
+/// this test once said "fail-fast"; the app's wait is
+/// [`opd1_core::db::BUSY_TIMEOUT`], shortened here so the test does not
+/// wait 5 s.)
+#[test]
+fn a_contended_write_fails_after_the_busy_timeout_and_a_retry_after_release_succeeds() {
     let tmp = tempfile::NamedTempFile::new().unwrap();
     let writer = open_db(tmp.path()).unwrap();
     let other = open_db(tmp.path()).unwrap();
+    other
+        .busy_timeout(std::time::Duration::from_millis(50))
+        .unwrap();
     writer
         .execute(
             "INSERT INTO app_state (key, value) VALUES ('held', '1')",

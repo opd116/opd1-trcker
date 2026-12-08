@@ -9,6 +9,7 @@ import { render } from "svelte/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { displayNameShapes, enums, shapes, type Desc, type Kind } from "./contract.shape";
 import { CONN_STATES, liveShapes } from "./contract.shape"; // R189 (backend-live)
+import { MORE_INFO_STATES, moreInfoShapes } from "./contract.shape"; // R216
 import { detailsFor, encounterMatchId, matchFor, PUUID, recentMatchId, roster } from "./demo/cdv8";
 import { resolveMyStats } from "./demo/scenes";
 import demoMeta from "./demo/meta.json";
@@ -344,6 +345,7 @@ describe("the goldens match the descriptors", () => {
       "history_page.json",
       "live_state.json",
       "match_details_view.json",
+      "more_info.json",
       "my_stats.json",
       "player_details.json",
       "player_marks.json",
@@ -602,12 +604,12 @@ describe("golden invariants the UI relies on", () => {
 
 // ── absent key -> skeleton, null -> — (R23), through the real live row ────────────
 describe("the live row reads the golden tri-state: an absent key is a skeleton, null is —", () => {
-  let PlayerRow: typeof import("../components/live/PlayerRow.svelte").default;
+  let CompactPlayerRow: typeof import("../components/live/CompactPlayerRow.svelte").default;
   let rowView: typeof import("./livev2").rowView;
   beforeAll(async () => {
     vi.stubGlobal("location", { search: "" });
     vi.stubGlobal("document", { documentElement: { style: { setProperty: vi.fn() } }, getElementById: () => ({ setAttribute: vi.fn() }) });
-    PlayerRow = (await import("../components/live/PlayerRow.svelte")).default;
+    CompactPlayerRow = (await import("../components/live/CompactPlayerRow.svelte")).default;
     rowView = (await import("./livev2")).rowView;
   });
   afterAll(() => vi.unstubAllGlobals());
@@ -624,7 +626,7 @@ describe("the live row reads the golden tri-state: an absent key is a skeleton, 
       selected: null,
       stage: "ingame",
     });
-    return render(PlayerRow, { props: { row, border: false } }).body.replace(/<!--.*?-->/g, "");
+    return render(CompactPlayerRow, { props: { row, card: list[i], peak: true, onopen: () => {} } }).body.replace(/<!--.*?-->/g, "");
   };
   const text = (h: string) => h.replace(/<[^>]+>/g, "");
   const skeletons = (h: string) => (h.match(/class="sk[ "]/g) ?? []).length;
@@ -833,6 +835,24 @@ describe("R189: the status feed and the profile extras follow the golden contrac
       expect(m.puuids).not.toContain(PROFILE_EXTRAS.puuid);
       for (const p of m.puuids) expect(p).toMatch(UUID);
     }
+  });
+});
+
+// ── R216: Request more information ──────────────────────────────────────────────────────────────────────────────────
+Object.assign(registry, moreInfoShapes);
+const MORE_INFO = golden("more_info") as Record<string, Record<string, unknown>>;
+
+describe("R216: more_info.json", () => {
+  it("is a map of puuid to MoreInfo, one player in each state", () => {
+    for (const [puuid, entry] of Object.entries(MORE_INFO)) {
+      expect(puuid).toMatch(UUID);
+      expect(problems(entry, "MoreInfo", `more_info[${puuid}]`)).toEqual([]);
+    }
+    expect(Object.values(MORE_INFO).map((e) => e.state)).toEqual([...MORE_INFO_STATES]);
+  });
+
+  it("only a failed request carries when it can be asked again", () => {
+    for (const e of Object.values(MORE_INFO)) expect(e.retryAtMs === null, String(e.state)).toBe(e.state !== "failed");
   });
 });
 

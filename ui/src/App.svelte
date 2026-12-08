@@ -1,8 +1,7 @@
 <script lang="ts">
   import { isTauri } from "@tauri-apps/api/core";
-  import ProfileDrawer from "./components/profile/ProfileDrawer.svelte";
   import GlanceShell from "./components/shell/GlanceShell.svelte";
-  import NavRail from "./components/shell/NavRail.svelte";
+  import CompactNav from "./components/shell/CompactNav.svelte";
   import TitleBar from "./components/shell/TitleBar.svelte";
   import Tooltip from "./components/Tooltip.svelte";
   import { tauriBridge } from "./lib/api";
@@ -10,16 +9,27 @@
   import { retryOnChange, retryOnNextUpdate } from "./lib/boundary";
   import { cardOpenGuard } from "./lib/clickGuard";
   import { router } from "./lib/router.svelte";
+  import { lazy } from "./lib/lazy.svelte";
   import { live, mystats } from "./lib/stores";
   import { reportError } from "./lib/uilog";
-  import About from "./screens/About.svelte";
-  import Ascii from "./screens/Ascii.svelte";
-  import Competitive from "./screens/Competitive.svelte";
-  import History from "./screens/History.svelte";
   import Live from "./screens/Live.svelte";
-  import Saved from "./screens/Saved.svelte";
-  import Settings from "./screens/Settings.svelte";
-  import Skins from "./screens/Skins.svelte";
+
+  // Lightness (R219): only Live (the screen the app opens on, and the one a match brings it back to) is in the startup
+  // bundle. The other pages load the first time they open, and render at once on every later visit.
+  const pageError = (err: unknown) => reportError("page:load", err);
+  const pages = {
+    saved: lazy(() => import("./screens/Saved.svelte"), pageError),
+    history: lazy(() => import("./screens/History.svelte"), pageError),
+    comp: lazy(() => import("./screens/Competitive.svelte"), pageError),
+    skins: lazy(() => import("./screens/Skins.svelte"), pageError),
+    ascii: lazy(() => import("./screens/Ascii.svelte"), pageError),
+    about: lazy(() => import("./screens/About.svelte"), pageError),
+  } as const;
+  // The player profile drawer too: it loads the first time a profile opens.
+  const drawer = lazy(
+    () => import("./components/profile/ProfileDrawer.svelte"),
+    (err) => reportError("profile:load", err),
+  );
 
   // Ctrl+Shift+L / Ctrl+Shift+D (no UI). Only meaningful with the Rust side present.
   function onkeydown(e: KeyboardEvent) {
@@ -63,27 +73,24 @@
   </svelte:boundary>
 {:else}
   <TitleBar />
+  <CompactNav />
   <div class="row">
-    <NavRail />
     <main class="main">
       {#key pageKey}
         <svelte:boundary onerror={(err) => reportError("page", err)}>
           {#if router.screen === "live"}
             <Live live={$live} />
-          {:else if router.screen === "saved"}
-            <Saved />
-          {:else if router.screen === "history"}
-            <History />
-          {:else if router.screen === "comp"}
-            <Competitive />
-          {:else if router.screen === "skins"}
-            <Skins />
-          {:else if router.screen === "ascii"}
-            <Ascii />
           {:else if router.screen === "settings"}
-            <Settings />
+            <section class="settings-placeholder" aria-label="Settings"><h1>Settings</h1></section>
           {:else}
-            <About />
+            {@const lazyPage = pages[router.screen as keyof typeof pages]}
+            {@const Page = lazyPage.get()}
+            {#if Page}
+              <Page />
+            {:else}
+              <!-- The page's code is on its way (a moment, once): busy, like a page waiting for its data. -->
+              <div class="blank" aria-busy={lazyPage.failed ? undefined : "true"}></div>
+            {/if}
           {/if}
           <!-- A quiet empty page: no text. The title bar and the nav rail stay. A crashed page tries again on the next
                update of its data: Competitive on the next My Stats update, any other page on the next live update. -->
@@ -96,7 +103,12 @@
         <!-- The drawer covers <main> only (the design's `position:absolute; inset:0` inside main). A crashed drawer takes
              no room from the page under it, and tries again on the next live update or when another player opens. -->
         <svelte:boundary onerror={(err) => reportError("profile", err)}>
-          <ProfileDrawer puuid={router.profile} />
+          {@const ProfileDrawer = drawer.get()}
+          {#if ProfileDrawer}
+            <ProfileDrawer puuid={router.profile} />
+          {:else}
+            <div class="gone" aria-busy={drawer.failed ? undefined : "true"}></div>
+          {/if}
           {#snippet failed(_error, reset)}
             <div class="gone" {@attach retryOnNextUpdate(reset, live)} {@attach retryOnChange(reset, () => router.profile)}></div>
           {/snippet}
@@ -113,7 +125,7 @@
     position: relative;
     width: 100%;
     height: 100%;
-    min-width: 1180px;
+    min-width: 680px;
     min-height: 760px;
     overflow: hidden;
     background: var(--bg);
@@ -152,4 +164,6 @@
   .gone {
     display: none;
   }
+  .settings-placeholder { padding:20px 16px; }
+  .settings-placeholder h1 { margin:0; font:700 24px/1.2 var(--font); }
 </style>

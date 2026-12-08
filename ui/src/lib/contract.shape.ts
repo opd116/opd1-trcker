@@ -363,7 +363,6 @@ export const shapes = {
     smurf: { kinds: ["string"], enum: "smurfLevel" },
     savedAlert: bool,
     sound: bool,
-    onTop: bool,
     boot: bool,
     tray: bool,
   } satisfies ShapeOf<Settings>,
@@ -453,4 +452,14 @@ export const liveShapes = {
     maps: { kinds: ["array"], shape: "StatRow" },
     liveMates: { kinds: ["array"], shape: "LiveMates" },
   } satisfies ShapeOf<ProfileExtras>,
+};
+
+// ── R216: Request more information ────────────────────────────────────────────────────────────────────────────────────
+import type { MoreInfo, MoreInfoState } from "./types";
+
+/** `MoreInfo.state`'s closed set; contract.test-d.ts pins it to `MoreInfoState`. */
+export const MORE_INFO_STATES = ["queued", "loading", "done", "failed"] as const satisfies readonly MoreInfoState[];
+
+export const moreInfoShapes = {
+  MoreInfo: { state: str, retryAtMs: numOrNull } satisfies ShapeOf<MoreInfo>,
 };

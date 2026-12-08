@@ -14,17 +14,14 @@
       {
         "label": "main",
         "title": "OPD1 TRCKER",
-        "width": 1280,
-        "height": 800,
-        "minWidth": 1180,
-        "minHeight": 760,
-        "resizable": true,
-        "maximizable": true,
+        "width": 700,
+        "height": 860,
+        "resizable": false,
+        "maximizable": false,
         "decorations": false,
-        "alwaysOnTop": true,
         "center": true,
         "visible": false,
-        "backgroundColor": "#0c0d10"
+        "backgroundColor": "#0c0b0c"
       }
     ],
     "security": {

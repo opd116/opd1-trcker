@@ -12,7 +12,7 @@ The implementation has three Rust packages and one Svelte 5 SPA:
 | `ui/src/lib/router.svelte.ts` | Navigation, profile drawer, scoreboard return paths and scroll/focus state |
 | `ui/tests/` | Browser interaction, fit and visual regression coverage |
 
-All Riot/asset HTTP and caching stay in Rust; the UI consumes Tauri events and commands. The default window is 1280×800, minimum 1180×760, resizable; Glance is 420px wide. The profile drawer and History scoreboard replace the old standalone Details/Match pages. Close-to-tray, autostart and notification behavior are configurable. The UI derives the Riot account it is showing from the live state's self card, else its `selfPuuid` field (the session's account, absent while unknown; `selfId` in `ui/src/lib/stores.ts`, R196); a switch clears and reloads the account-scoped screens and closes the user-relative overlays.
+All Riot/asset HTTP and caching stay in Rust; the UI consumes Tauri events and commands. The window is a fixed 700×860, not resizable or maximizable (R212); Glance is 420×420. The profile drawer and History scoreboard replace the old standalone Details/Match pages. Close-to-tray, autostart and notification behavior are configurable. The UI derives the Riot account it is showing from the live state's self card, else its `selfPuuid` field (the session's account, absent while unknown; `selfId` in `ui/src/lib/stores.ts`, R196); a switch clears and reloads the account-scoped screens and closes the user-relative overlays.
 
 Read `CLAUDE.md` for behavioral contracts and `docs/handoff.md` for verification status. No agent integration is part of the runtime architecture.
 
@@ -78,6 +78,9 @@ Connected     ── local presence every 2s (5s while VALORANT is closed)
                     PREGAME → ally team   (re-polled every 3s only to pick up agent selections, R39)
                     INGAME  → both teams first, then loadouts (R164)
                     PREGAME / INGAME in a free-for-all queue → stays MENUS (R41)
+                    INGAME on the Range (presence provisioningFlow ShootingRange) → MENUS: no match
+                       (decode_presence); core-game's ProvisioningFlow is the fallback for a presence
+                       without it: Lobby roster kept current, leaving it is no match end
                     INGAME → MENUS = match end: back to Lobby + post-match follow-up
               ── ClientGone / 5 presence errors / VALORANT relaunched under a game-less session ──► Disconnected
 ```
@@ -100,7 +103,7 @@ Registered in `src-tauri/src/lib.rs`, implemented in `commands.rs`:
 |---|---|
 | `meta` | Agents, maps, tiers and acts from valorant-api (names and colours), fetched once per app start; Rust also pushes them as a `"meta"` event when they load or are refreshed (R163) |
 | `live_state` | The current `LiveState` (the UI's first snapshot; later ones arrive as `"live"` events) |
-| `player_details` | `PlayerDetails` for one puuid, then a possible `"details"` event |
+| `player_details` | `PlayerDetails` for one puuid, then a possible `"details"` event. `sync: false` (R216, a profile opened from Live or Glance): built from what is stored, with no Riot sync for another player until `request_more_info`; the user's own page always syncs |
 | `close_details` | Nothing. The UI left Player Details (Back, or another page): the open Details is forgotten, so no `"details"` event is built for it (R149). Takes the optional `puuid` of the page left (R163): a close for another player than the one open or being opened is ignored, and an open still being built for this one is void |
 | `my_stats` | `Option<MyStats>` for the user's own account and the current act (`null` until the user and the act are known). Rust also pushes it as a `"mystats"` event when it changes (R174) |
 | `match_details` | `MatchDetailsView` for `(matchId, focusPuuid)`: one match as the Match Details scoreboard (ACS, K/D/A, +/−, ADR, HS%, half scores, each player's rank during the match). Both ids must be uuids. It reads the stored match; a match the DB doesn't have is fetched once from match-details (through the session's throttle), stored like every match, and read again. `Err("unknown match")` when it still isn't there (no session, the fetch failed). Names follow the hidden-name rules below (R74, R93) |
@@ -122,12 +125,13 @@ Implemented one file per area in `src-tauri/src/v2/`; the wire types are in `cra
 | `saved_players` | The Saved screen's rows: name (hidden-name rules), newest agent and tier, competitive records with and against the user, note, last seen |
 | `set_saved` / `set_note` / `dismiss_smurf` | Nothing; write migration 4's tables, then emit `"marks"` |
 | `match_history` | `HistoryPage` for `(queue: competitive|all, offset, limit ≤ 200)`: the user's own stored matches, newest first, DB only |
-| `get_settings` / `set_settings` | `Settings`, stored as JSON in `app_state` under `ui_settings` (survives updates, R177); saving applies keep-on-top, autostart and close-to-tray and emits `"settings"` |
+| `get_settings` / `set_settings` | `Settings`, stored as JSON in `app_state` under `ui_settings` (survives updates, R177); saving applies autostart and close-to-tray and emits `"settings"` (always-on-top is gone, R206) |
 | `ascii_list` / `ascii_save` / `ascii_delete` | The ASCII studio's gallery (`ascii_art`, migration 4) |
 | `app_info` | `AppInfo`: version, git commit and build time (`build.rs`), client and game versions, stored matches and DB size |
 | `collection` | `Option<Collection>`: the user's owned skins (Riot store entitlements for skin levels, ids kept in `app_state` per account) joined with valorant-api's skin catalog, cached on disk per version (R192). Riot is asked while the game runs: a stored answer holds the ten-minute refresh, a failed or held ask is retried by the screen's normal one-minute retry instead (R195). `None` = no ask was attempted (no session, the game closed, no self puuid); `Err` = an attempt ended with nothing usable for the account on screen (failed or held with nothing stored, or an ask superseded by an account switch); a stored copy is served even when a refresh fails |
 | `profile_extras` | `ProfileExtras` for one puuid: current-act record per map (top 5) and, for each recent match, which players of the current live match were in it |
 | `set_glance` | Nothing; resizes the window to the 420 px Glance column and back (R190) |
+| `request_more_info` / `more_info` | R216, `src-tauri/src/more_info.rs`: queue one player's Player Details sync (the profile's `Request more information`), and every request's state since the last reset (`MoreInfoMap`: queued, loading, done, or failed with the time the button takes a press again). One worker runs the queue one request at a time through `commands::sync_and_refresh`, so request holds and `Retry-After` apply; a puuid queued, loading, done or still backing off is not queued again; backoff 15 s doubling to 120 s. Changes arrive as `"moreInfo"` events; an account change or a new match starting clears them |
 
 The window has no native frame (R190): the UI's title bar uses `@tauri-apps/api/window` with the `core:window:allow-*` permissions in `capabilities/default.json`. The tray, autostart (`--minimized`) and the saved-player toast are set up in `v2::window` (R193).
 
@@ -216,7 +220,7 @@ Assets come from valorant-api. The tables (agents, tiers, maps, seasons, chromas
 `opd1_core::party::detect_parties` (R53, R55) uses each player's last two matches in any mode, Deathmatch included, straight from the DB with no extra requests.
 
 - Two players on the same team whose most recent match is the same match are a **likely** party (Deathmatch has no teams, so the same match is enough).
-- The link is **confirmed** when both last matches are shared, or when the shared most recent match gives both the same non-empty `partyId`.
+- The link is **confirmed** when both last matches are shared, or when any match the two share among their last two gives both the same non-empty `partyId`, whatever teams it put them on (R218: custom games, a warm-up Deathmatch in between).
 - Links are transitive (A–B plus B–C is one group), and a group is confirmed only if every link inside it is.
 - The user and their own party are excluded entirely, including as a bridge. Opposite teams in the current match are never linked. Marks come only from history synced in this session, so a stripe can appear a few seconds after its card.
 

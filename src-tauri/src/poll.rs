@@ -57,9 +57,9 @@ use rusqlite::OptionalExtension;
 use crate::logbuf::short;
 use crate::roster::{
     connect_retry_delay, extract_loadouts, extract_pregame_loadouts, fill_tiers, from_coregame,
-    from_party, from_pregame, is_ffa_roster, matchmaking, order_players, own_valorant_private,
-    party_key, plan_transition, pregame_info, pregame_tiers, view_stage, want_pregame_loadouts,
-    GameVerdict, GameWatch, PartyKey, RosterFetch, RosterPlayer,
+    from_party, from_pregame, is_ffa_roster, is_range, matchmaking, order_players,
+    own_valorant_private, party_key, plan_transition, pregame_info, pregame_tiers, view_stage,
+    want_pregame_loadouts, GameVerdict, GameWatch, PartyKey, RosterFetch, RosterPlayer,
 };
 use crate::state::{closed_self_slot, lock, now_ms, AppState, Slot};
 use crate::store::{
@@ -307,6 +307,9 @@ pub(crate) struct Poller {
     /// R189: a free-for-all's match id (the Lobby view stays, R41, so no
     /// stage change records it): its end points the recap at it.
     ffa_match_id: Option<String>,
+    /// The In Game stage on now is the Range (`roster::is_range`): leaving it
+    /// is no match end (no backfill, no follow-up, the recap stays).
+    in_range: bool,
     presence_errors: u32,
     party_key: Option<PartyKey>,
     self_party: HashSet<String>,
@@ -424,6 +427,7 @@ impl Poller {
             version_from_presence_done: false,
             match_queue: None,
             ffa_match_id: None,
+            in_range: false,
             presence_errors: 0,
             party_key: None,
             self_party: HashSet::new(),
@@ -607,6 +611,8 @@ impl Poller {
             switched
         };
         if switched {
+            // R216: nor are its `Request more information` states.
+            self.st.reset_more_info();
             // B2: another account — its My Stats replace the old account's at
             // once (DB only), not after the asset tables are re-checked below
             // and not after the push's trailing wait either.
@@ -715,6 +721,9 @@ impl Poller {
         self.party_key = None;
         self.match_queue = None;
         self.ffa_match_id = None;
+        self.in_range = false;
+        // A reconnect may be another account, or another party: asked again.
+        self.self_party.clear();
         self.presence_stage = Stage::Closed;
         // A deliberate reconnect (e.g. VALORANT started) goes straight to
         // `connect`, not through the failure backoff. So does the first drop
@@ -929,14 +938,23 @@ impl Poller {
         // R137: the raw presence, not the view — a free-for-all match keeps
         // the Lobby view (R41) but is still a match. Set before any stage
         // change below starts a worker.
-        {
+        let match_started = {
             let mut live = lock(&self.st.live);
+            let was_in_match = live.in_match;
             live.in_match = matches!(presence.stage, Stage::Pregame | Stage::Ingame);
             if live.in_match {
                 // R150: a match is running, so no match end is on record: the
                 // one that ended before it is history.
                 live.match_end_ms = None;
             }
+            live.in_match && !was_in_match
+        };
+        // R216: a new match: the profiles' `Request more information` starts
+        // over (every player may have played since). Only from the menus: a
+        // reconnect leaves the last stage Closed and clears `in_match`, and
+        // the first presence after it, still in the same match, is no new one.
+        if match_started && self.presence_stage == Stage::Menus {
+            self.st.reset_more_info();
         }
 
         if presence.stage == Stage::Ingame {
@@ -945,7 +963,9 @@ impl Poller {
         // R101: a match just ended. The raw presence, not the shown stage:
         // a free-for-all keeps the Lobby view through the whole match, but
         // its history entry is just as new.
-        let match_ended = self.presence_stage == Stage::Ingame && presence.stage == Stage::Menus;
+        let match_ended = self.presence_stage == Stage::Ingame
+            && presence.stage == Stage::Menus
+            && !self.in_range;
         if match_ended {
             // R150: the main trigger of the names fill. On record before the
             // stage change below starts a worker, so the match's details —
@@ -977,7 +997,8 @@ impl Poller {
             self.change_stage(session, view, key).await?;
         } else if key != self.party_key {
             self.party_key = key;
-            if self.stage == Stage::Menus {
+            // The Range shows the Lobby roster: a party change shows there too.
+            if self.stage == Stage::Menus || self.in_range {
                 log::info!("party changed");
                 self.fetch_or_retry(session).await?;
             } else {
@@ -1164,7 +1185,13 @@ impl Poller {
             (Stage::Ingame, Stage::Menus | Stage::Closed) => ended_match.clone(),
             _ => None,
         };
-        self.post_match = match (t.match_ended, ended_match) {
+        // The Range is no match: a pending follow-up of the real one before it
+        // stays.
+        let match_ended = t.match_ended && !self.in_range;
+        if next != Stage::Ingame {
+            self.in_range = false;
+        }
+        self.post_match = match (match_ended, ended_match) {
             (true, Some(match_id)) => Some(PostMatch {
                 match_id,
                 // An unknown queue gets the stricter (competitive) check: at
@@ -1457,6 +1484,14 @@ impl Poller {
         }
         let match_id = session.coregame_player(me).await?.match_id;
         let m = session.coregame_match(&match_id).await?;
+        if is_range(&m) {
+            // The Range: the user alone, and no match (it never reaches the
+            // history). The Lobby roster stays on screen, nothing about this
+            // "match" is recorded, and leaving it ends nothing.
+            log::info!("the Range: keeping the lobby view");
+            self.in_range = true;
+            return self.fetch_party(session, me).await;
+        }
         if is_ffa_roster(&m) {
             // Presence had no usable queueId, but everyone is on their own
             // team: free-for-all keeps the lobby view (R41).
@@ -2708,8 +2743,11 @@ mod tests {
         let mut poller = Poller::new(h.st.clone());
         poller.on_connected(h.session.clone()).await;
         both_families_held_by(&h, &h.session).await;
+        poller.self_party = HashSet::from([ME.to_string(), "old-friend".to_string()]);
 
         poller.drop_session().await;
+        // The old account's party would mark the new account's cards.
+        assert!(poller.self_party.is_empty(), "asked again");
         let next = session_of(&h, ACCOUNT_B).await;
         poller.on_connected(next.clone()).await;
 
@@ -3200,6 +3238,145 @@ mod tests {
         *presence.lock().unwrap() = ("MENUS".into(), "".into());
         poller.presence_tick(&h.session).await.unwrap();
         assert_eq!(h.st.status().recap_match_id.as_deref(), Some("cg-ffa"));
+    }
+
+    #[tokio::test]
+    async fn the_range_by_its_presence_is_the_menus_and_no_match() {
+        // The real presence names the Range (`provisioningFlow`): the app
+        // stays in the Lobby, asks core-game nothing, and nothing is paused:
+        // the match that ended just before is still the one that just ended
+        // (its names fill), and the backfill may run.
+        let h = harness().await;
+        let private = BASE64.encode(
+            json!({"matchPresenceData": {"sessionLoopState": "INGAME",
+                     "provisioningFlow": "ShootingRange", "matchMap": "/Game/Maps/Poveglia/Range",
+                     "queueId": "competitive"},
+                   "partyPresenceData": {"partyId": "party-1"}})
+            .to_string(),
+        );
+        Mock::given(method("GET"))
+            .and(path("/chat/v4/presences"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "presences": [{"puuid": ME, "product": "valorant", "private": private}]
+            })))
+            .with_priority(1)
+            .mount(&h.server)
+            .await;
+        lock(&h.st.live).match_end_ms = Some(1_000);
+        let mut poller = Poller::held(h.st.clone());
+        poller.stage = Stage::Menus;
+        poller.presence_stage = Stage::Menus;
+        poller.party_key = mocked_party_key();
+        poller.presence_tick(&h.session).await.unwrap();
+
+        assert_eq!(poller.stage, Stage::Menus);
+        let (in_match, match_end) = {
+            let live = lock(&h.st.live);
+            (live.in_match, live.match_end_ms)
+        };
+        assert!(!in_match, "no match running");
+        assert_eq!(match_end, Some(1_000), "the last match end stays");
+        assert!(
+            !requests(&h.server)
+                .await
+                .iter()
+                .any(|r| r.url.path().starts_with("/core-game/")),
+            "core-game asked nothing"
+        );
+    }
+
+    #[tokio::test]
+    async fn the_range_is_no_match_its_end_keeps_the_recap_and_the_follow_up() {
+        // Core-game answers the Range like a match: the user alone on the
+        // Range map. It shows the Lobby roster, and leaving it neither
+        // replaces the last match's recap, nor drops that match's pending
+        // follow-up, nor starts the backfill.
+        let h = harness().await;
+        let identity = json!({"Incognito": false, "HideAccountLevel": false,
+                              "AccountLevel": 10, "PlayerCardID": "card"});
+        let get = |p: String, body: serde_json::Value| {
+            Mock::given(method("GET"))
+                .and(path(p))
+                .respond_with(ResponseTemplate::new(200).set_body_json(body))
+        };
+        get(
+            "/parties/v1/parties/party-1".into(),
+            json!({"ID": "party-1", "Members": [{"Subject": ME, "PlayerIdentity": identity}]}),
+        )
+        .mount(&h.server)
+        .await;
+        get(
+            format!("/core-game/v1/players/{ME}"),
+            json!({"Subject": ME, "MatchID": "cg-range"}),
+        )
+        .mount(&h.server)
+        .await;
+        get(
+            "/core-game/v1/matches/cg-range".into(),
+            json!({"MapID": "/Game/Maps/Poveglia/Range", "ProvisioningFlow": "ShootingRange",
+                   "Players": [{"Subject": ME, "TeamID": "Blue", "CharacterID": "agent",
+                                "PlayerIdentity": identity}]}),
+        )
+        .mount(&h.server)
+        .await;
+        h.st.set_status(|s| s.recap_match_id = Some("real-match".into()));
+        let presence = switchable_presence(&h, "INGAME", "").await;
+        let mut poller = Poller::held(h.st.clone());
+        poller.stage = Stage::Menus;
+        poller.presence_stage = Stage::Menus;
+        poller.party_key = mocked_party_key();
+        poller.post_match = Some(PostMatch {
+            match_id: "real-match".into(),
+            competitive: true,
+            due: Instant::now() + Duration::from_secs(60),
+            attempt: 0,
+        });
+        poller.presence_tick(&h.session).await.unwrap();
+        assert_eq!(lock(&h.st.live).stage, Stage::Menus, "the Lobby roster");
+        assert_eq!(
+            lock(&h.st.live).coregame_match_id,
+            None,
+            "no match recorded"
+        );
+
+        // A friend joins the party while the user is on the Range: the Lobby
+        // roster on screen shows them.
+        Mock::given(method("GET"))
+            .and(path("/parties/v1/parties/party-1"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(json!({"ID": "party-1",
+                "Members": [{"Subject": ME, "PlayerIdentity": identity},
+                            {"Subject": "friend", "PlayerIdentity": identity}]})),
+            )
+            .with_priority(1)
+            .mount(&h.server)
+            .await;
+        poller.party_key = Some(PartyKey {
+            party_id: Some("party-1".into()),
+            size: Some(1),
+        });
+        poller.presence_tick(&h.session).await.unwrap();
+        assert_eq!(lock(&h.st.live).stage, Stage::Menus);
+        assert_eq!(lock(&h.st.live).slots.len(), 2, "the friend's card");
+
+        *presence.lock().unwrap() = ("MENUS".into(), "".into());
+        poller.presence_tick(&h.session).await.unwrap();
+        assert_eq!(
+            h.st.status().recap_match_id.as_deref(),
+            Some("real-match"),
+            "the last match's recap stays"
+        );
+        assert_eq!(
+            poller.post_match.as_ref().map(|p| p.match_id.as_str()),
+            Some("real-match"),
+            "its follow-up too"
+        );
+        assert_eq!(
+            lock(&h.st.live).match_end_ms,
+            None,
+            "no match end on record"
+        );
+        assert!(!poller.in_range);
     }
 
     #[tokio::test]
@@ -3935,6 +4112,9 @@ mod tests {
             assert_eq!(live.name_fill.len(), 1);
         }
 
+        // R216: a `Request more information` of the previous account's.
+        h.st.more_info_update(|r| r.request("someone", 0));
+
         let mut poller = Poller::new(h.st.clone());
         poller.on_connected(h.session.clone()).await;
 
@@ -3942,7 +4122,54 @@ mod tests {
         assert!(live.name_fill.is_empty());
         assert_eq!(live.match_end_ms, None);
         drop(live);
+        assert!(h.st.more_info_snapshot().is_empty(), "R216: cleared");
         poller.stop_worker();
+    }
+
+    #[tokio::test]
+    async fn a_new_match_starting_clears_the_more_information_requests() {
+        // R216: the states last from one match start to the next: a tick
+        // inside a match, or back in the menus, keeps them.
+        let h = harness().await;
+        let presence = switchable_presence(&h, "INGAME", "unrated").await;
+        let mut poller = Poller::held(h.st.clone());
+        poller.stage = Stage::Ingame;
+        poller.presence_stage = Stage::Ingame;
+        poller.party_key = mocked_party_key();
+        lock(&h.st.live).stage = Stage::Ingame;
+        lock(&h.st.live).in_match = true;
+        let asked = |st: &AppState| st.more_info_snapshot().contains_key("someone");
+        h.st.more_info_update(|r| r.request("someone", 0));
+
+        poller.presence_tick(&h.session).await.unwrap();
+        assert!(asked(&h.st), "still the same match");
+        *presence.lock().unwrap() = ("MENUS".into(), "unrated".into());
+        poller.presence_tick(&h.session).await.unwrap();
+        assert!(asked(&h.st), "the recap keeps them");
+        *presence.lock().unwrap() = ("PREGAME".into(), "unrated".into());
+        poller.presence_tick(&h.session).await.unwrap();
+        assert!(!asked(&h.st), "a new match");
+    }
+
+    #[tokio::test]
+    async fn a_reconnect_in_the_middle_of_a_match_keeps_the_more_information_requests() {
+        // R216: a dropped session leaves the last stage Closed and `in_match`
+        // false (`show_closed`); the first presence after the reconnect is
+        // still the same match, not a new one.
+        let h = harness().await;
+        let _presence = switchable_presence(&h, "INGAME", "unrated").await;
+        let mut poller = Poller::held(h.st.clone());
+        poller.drop_session().await;
+        assert_eq!(poller.presence_stage, Stage::Closed);
+        lock(&h.st.live).in_match = false;
+        h.st.more_info_update(|r| r.request("someone", 0));
+
+        poller.presence_tick(&h.session).await.unwrap();
+        assert!(lock(&h.st.live).in_match, "in a match again");
+        assert!(
+            h.st.more_info_snapshot().contains_key("someone"),
+            "the same match: kept"
+        );
     }
 
     #[tokio::test]

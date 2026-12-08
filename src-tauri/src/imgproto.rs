@@ -36,6 +36,7 @@ pub fn parse_path(path: &str) -> Option<(AssetKind, &str)> {
         "tier" => AssetKind::Tier,
         "mapList" => AssetKind::MapList,
         "mapSplash" => AssetKind::MapSplash,
+        "mapThumb" => AssetKind::MapThumb,
         "chroma" => AssetKind::Chroma,
         "contentTier" => AssetKind::ContentTier,
         // R189: the Skins screen.
@@ -134,6 +135,7 @@ mod tests {
             ("cardLarge", AssetKind::CardLarge),
             ("mapList", AssetKind::MapList),
             ("mapSplash", AssetKind::MapSplash),
+            ("mapThumb", AssetKind::MapThumb),
             ("chroma", AssetKind::Chroma),
             ("contentTier", AssetKind::ContentTier),
             ("weaponIcon", AssetKind::WeaponIcon),

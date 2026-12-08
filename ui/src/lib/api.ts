@@ -12,6 +12,7 @@ import type {
   HistoryQueue,
   LiveState,
   MatchDetailsView,
+  MoreInfoMap,
   MyStats,
   PlayerDetails,
   PlayerMarks,
@@ -40,13 +41,35 @@ export async function myStats(): Promise<MyStats | null> {
   return invoke<MyStats | null>("my_stats");
 }
 
-/** `invoke('player_details', { puuid })`. Never resolves for a demo scene entry marked 'pending'. */
-export async function getPlayerDetails(puuid: string): Promise<PlayerDetails> {
+/**
+ * `invoke('player_details', { puuid, sync })`. Never resolves for a demo scene entry marked 'pending'. `sync: false`
+ * (R216, a profile opened from Live): Rust asks Riot nothing for another player until their `requestMoreInfo`.
+ */
+export async function getPlayerDetails(puuid: string, sync = true): Promise<PlayerDetails> {
   if (import.meta.env.DEV && !isTauri()) {
     const { resolveDetails } = await import("./demo/scenes");
     return resolveDetails(devScene(), puuid);
   }
-  return invoke<PlayerDetails>("player_details", { puuid });
+  return invoke<PlayerDetails>("player_details", { puuid, sync });
+}
+
+/** R216: `invoke('request_more_info', { puuid })`: the profile's `Request more information` (states come as events). */
+export async function requestMoreInfo(puuid: string): Promise<void> {
+  if (import.meta.env.DEV && !isTauri()) {
+    const { demoRequestMoreInfo } = await import("./demo/moreInfo");
+    demoRequestMoreInfo(puuid);
+    return;
+  }
+  return invoke<void>("request_more_info", { puuid });
+}
+
+/** R216: `invoke('more_info')`: every request's state since the last reset. */
+export async function moreInfo(): Promise<MoreInfoMap> {
+  if (import.meta.env.DEV && !isTauri()) {
+    const { demoMoreInfo } = await import("./demo/moreInfo");
+    return demoMoreInfo();
+  }
+  return invoke<MoreInfoMap>("more_info");
 }
 
 /**

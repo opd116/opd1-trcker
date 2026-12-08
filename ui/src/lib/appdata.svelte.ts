@@ -6,7 +6,7 @@ import { listen } from "@tauri-apps/api/event";
 import { derived, get, writable } from "svelte/store";
 import * as api from "./api";
 import { live } from "./stores";
-import type { AppStatus, LiveState, PlayerMarks, Settings } from "./types";
+import type { AppStatus, LiveState, MoreInfoMap, PlayerMarks, Settings } from "./types";
 import { reportError } from "./uilog";
 
 /** null until the first answer. */
@@ -37,7 +37,6 @@ export const DEFAULT_SETTINGS: Settings = {
   smurf: "cautious",
   savedAlert: true,
   sound: false,
-  onTop: true,
   boot: true,
   tray: true,
 };
@@ -45,6 +44,9 @@ export const settings = writable<Settings>({ ...DEFAULT_SETTINGS });
 
 export const EMPTY_MARKS: PlayerMarks = { saved: [], notes: {}, notSmurf: [] };
 export const marks = writable<PlayerMarks>(EMPTY_MARKS);
+
+/** R216: every `Request more information` since the last reset (an account change, a new match), by puuid. */
+export const moreInfo = writable<MoreInfoMap>({});
 
 /** Saved puuids as a set, for per-row lookups. */
 export const savedSet = derived(marks, (m) => new Set(m.saved));
@@ -267,6 +269,9 @@ export async function startAppData(): Promise<void> {
     live.subscribe((l) => demo.pushStatus(l));
     applyMarks(demo.v2Marks());
     applyStoredSettings(demo.v2GetSettings());
+    const more = await import("./demo/moreInfo");
+    more.listenMoreInfo((m) => moreInfo.set(m));
+    moreInfo.set(more.demoMoreInfo());
     return;
   }
 
@@ -274,6 +279,8 @@ export async function startAppData(): Promise<void> {
     follow<AppStatus>((cb) => listen<AppStatus>("status", (e) => cb(e.payload)), () => api.appStatus(), applyStatus, "status"),
     follow<PlayerMarks>((cb) => listen<PlayerMarks>("marks", (e) => cb(e.payload)), api.playerMarks, applyMarks, "marks"),
     follow<Settings>((cb) => listen<Settings>("settings", (e) => cb(e.payload)), api.getSettings, applyStoredSettings, "settings"),
+    // `?? {}`: a missing answer must not take the profile drawer down with it (an optional button, R216).
+    follow<MoreInfoMap | null>((cb) => listen<MoreInfoMap>("moreInfo", (e) => cb(e.payload)), api.moreInfo, (m) => moreInfo.set(m ?? {}), "moreInfo"),
   ]);
   // Unreadable settings: changes are saved over the defaults, as before.
   settingsLoaded();

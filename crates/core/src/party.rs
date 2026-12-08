@@ -6,8 +6,12 @@
 //!   same team, are a **likely** party (Deathmatch has no teams, so the
 //!   same match is enough there);
 //! - that link is **confirmed** when their last two matches are both
-//!   shared on the same team, **or** when the shared most recent match
-//!   gives both the same non-empty `partyId` (one game is then enough);
+//!   shared on the same team, **or** when any match the two share among
+//!   their last two gives both the same non-empty `partyId` (one game is
+//!   then enough; R218). Riot's `partyId` says they queued together, so it
+//!   links them even when that match is not either one's most recent (a
+//!   solo warm-up Deathmatch in between) or put them on opposite sides (a
+//!   custom game);
 //! - links are transitive (A–B + B–C = one group A–B–C), and a group is
 //!   confirmed only if every link inside it is.
 //!
@@ -80,14 +84,20 @@ pub fn detect_parties(
             if team_a != team_b {
                 continue;
             }
-            let (Some(a0), Some(b0)) = (a0, b0) else {
-                continue;
-            };
-            if !together(a0, b0) {
+            // R218: the same party id in any match both of them played.
+            let party_id = [a0, a1].into_iter().flatten().any(|a| {
+                [b0, b1]
+                    .into_iter()
+                    .flatten()
+                    .any(|b| a.match_id == b.match_id && same_party(a, b))
+            });
+            let newest_together = matches!((a0, b0), (Some(a0), Some(b0)) if together(a0, b0));
+            if !newest_together && !party_id {
                 continue;
             }
-            let both_shared = matches!((a1, b1), (Some(a1), Some(b1)) if together(a1, b1));
-            let confirmed = both_shared || same_party(a0, b0);
+            let both_shared =
+                newest_together && matches!((a1, b1), (Some(a1), Some(b1)) if together(a1, b1));
+            let confirmed = both_shared || party_id;
             let (ra, rb) = (find(&mut parent, i), find(&mut parent, j));
             parent[ra] = rb;
             links.push((i, confirmed));

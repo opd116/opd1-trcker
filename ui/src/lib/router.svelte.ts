@@ -36,6 +36,11 @@ export const router = $state<{
   profile: string | null;
   /** The last profile opened (the prototype keeps its row marked after the drawer closes). */
   lastProfile: string | null;
+  /**
+   * R216: the open profile was opened from Live (Glance included): Rust asked Riot nothing for it, and the drawer offers
+   * `Request more information`.
+   */
+  profileLive: boolean;
   glance: boolean;
 }>({
   screen: "live",
@@ -45,6 +50,7 @@ export const router = $state<{
   encFrom: null,
   profile: null,
   lastProfile: null,
+  profileLive: false,
   glance: false,
 });
 
@@ -106,10 +112,13 @@ export function openProfile(puuid: string, trigger?: HTMLElement | null): void {
   cardOpenGuard.arm();
   profileTrigger = trigger === undefined ? activeElement() : trigger;
   if (router.profile === puuid) return;
+  // R216: from the Live board (Glance included), not from a scoreboard or another screen.
+  const fromLive = router.glance || (router.screen === "live" && router.matchId === null);
   router.profile = puuid;
   router.lastProfile = puuid;
+  router.profileLive = fromLive;
   openDetails
-    .open(puuid, getPlayerDetails, {
+    .open(puuid, (p) => getPlayerDetails(p, !fromLive), {
       retryMs: DETAILS_RETRY_MS,
       timeoutMs: DETAILS_TIMEOUT_MS,
       settle: (p) => settledDetails(p, liveCardOf(p)),
@@ -122,6 +131,7 @@ function dropProfile(): void {
   const p = router.profile;
   if (p === null) return;
   router.profile = null;
+  router.profileLive = false;
   profileTrigger = null;
   openDetails.close();
   closeDetails(p).catch((err: unknown) => reportError("details close", err));
@@ -241,7 +251,7 @@ export function go(screen: Screen): void {
 }
 
 // ── glance ───────────────────────────────────────────────────────────────────────
-/** Glance mode on/off: the UI flag, and the window (a 420px column, or back) through the backend's `set_glance`. */
+/** Glance mode on/off: the UI flag, and the window (the 420×420 square, or back) through the backend's `set_glance`. */
 export function setGlance(on: boolean): void {
   hideTip();
   router.glance = on;

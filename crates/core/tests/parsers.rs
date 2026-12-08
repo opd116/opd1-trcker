@@ -159,6 +159,30 @@ fn presence_maps_ingame_state() {
 }
 
 #[test]
+fn presence_on_the_range_is_the_menus() {
+    // VALORANT says INGAME on the Range, but it is no match: nothing of it
+    // reaches the history, so the app stays in the menus.
+    let nested = BASE64.encode(
+        br#"{"matchPresenceData":{"sessionLoopState":"INGAME","provisioningFlow":"ShootingRange",
+            "matchMap":"/Game/Maps/Poveglia/Range","queueId":"competitive"}}"#,
+    );
+    assert_eq!(decode_presence(&nested).unwrap().stage, Stage::Menus);
+    let flat =
+        BASE64.encode(br#"{"sessionLoopState":"INGAME","matchMap":"/Game/Maps/Poveglia/Range"}"#);
+    assert_eq!(decode_presence(&flat).unwrap().stage, Stage::Menus);
+    // A real match, and queueing from the Range (Agent Select comes next).
+    let real = BASE64.encode(
+        br#"{"matchPresenceData":{"sessionLoopState":"INGAME","provisioningFlow":"Matchmaking",
+            "matchMap":"/Game/Maps/Triad/Triad","queueId":"competitive"}}"#,
+    );
+    assert_eq!(decode_presence(&real).unwrap().stage, Stage::Ingame);
+    let pregame = BASE64.encode(
+        br#"{"matchPresenceData":{"sessionLoopState":"PREGAME","provisioningFlow":"Matchmaking"}}"#,
+    );
+    assert_eq!(decode_presence(&pregame).unwrap().stage, Stage::Pregame);
+}
+
+#[test]
 fn presence_empty_party_id_and_queue_id_become_none() {
     let encoded = BASE64.encode(br#"{"sessionLoopState":"MENUS","partyId":"","queueId":""}"#);
     let presence = decode_presence(&encoded).expect("should decode");

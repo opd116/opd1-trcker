@@ -62,7 +62,7 @@ fn non_empty(s: Option<&str>) -> Option<String> {
 /// Returns `None` only when `private_b64` is not valid base64, or the
 /// decoded bytes are not a JSON object. A missing or unrecognized
 /// `sessionLoopState` maps to [`Stage::Menus`] (matching Scout's default),
-/// not `None`.
+/// not `None`, and so does the Range (`provisioningFlow` `ShootingRange`).
 pub fn decode_presence(private_b64: &str) -> Option<SelfPresence> {
     let bytes = BASE64.decode(private_b64).ok()?;
     let value: Value = serde_json::from_slice(&bytes).ok()?;
@@ -71,9 +71,20 @@ pub fn decode_presence(private_b64: &str) -> Option<SelfPresence> {
     let session_loop_state = str_field(obj, "sessionLoopState")
         .or_else(|| nested_str_field(obj, "matchPresenceData", "sessionLoopState"));
 
+    // The Range: VALORANT says INGAME, but it is no match (nothing of it
+    // reaches the history), so it is the menus here: no roster of its own,
+    // no match start or end, nothing paused.
+    let range = str_field(obj, "provisioningFlow")
+        .or_else(|| nested_str_field(obj, "matchPresenceData", "provisioningFlow"))
+        .is_some_and(|f| f.eq_ignore_ascii_case("ShootingRange"))
+        || str_field(obj, "matchMap")
+            .or_else(|| nested_str_field(obj, "matchPresenceData", "matchMap"))
+            .is_some_and(|m| m.ends_with("/Range"));
+
     let stage = match session_loop_state {
         Some("MENUS") => Stage::Menus,
         Some("PREGAME") => Stage::Pregame,
+        Some("INGAME") if range => Stage::Menus,
         Some("INGAME") => Stage::Ingame,
         _ => Stage::Menus,
     };

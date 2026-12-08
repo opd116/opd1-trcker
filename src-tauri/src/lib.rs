@@ -19,6 +19,7 @@ mod details;
 mod imgproto;
 mod logbuf;
 mod match_details;
+mod more_info;
 mod my_stats;
 #[cfg(test)]
 mod pipeline_tests;
@@ -132,6 +133,8 @@ pub fn run() {
             commands::live_state,
             commands::player_details,
             commands::close_details,
+            commands::request_more_info,
+            commands::more_info,
             commands::match_details,
             commands::close_match,
             commands::my_stats,

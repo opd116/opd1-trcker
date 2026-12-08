@@ -38,6 +38,7 @@ use opd1_core::db::repo::NameAsk;
 use opd1_core::model::{DisplayName, Field, LiveState, MatchDetailsView, MyStats, PlayerDetails};
 use opd1_core::presence::Stage;
 use opd1_core::stats::act_label;
+use opd1_core::wire::MoreInfoMap;
 use opd1_riot::assets::Meta;
 use opd1_riot::RiotSession;
 
@@ -83,12 +84,48 @@ pub async fn live_state(state: AppStateRef<'_>) -> Result<LiveState, String> {
     Ok(state.live_state())
 }
 
+/// `sync: false` (R216): the profile was opened from Live (Glance
+/// included), so the Riot sync behind it waits for the player's
+/// `Request more information` ([`request_more_info`]); the page is built from
+/// what is stored. The user's own page always syncs (its matches are the
+/// user's own history). Absent: `true`.
 #[tauri::command]
 pub async fn player_details(
     puuid: String,
+    sync: Option<bool>,
     state: AppStateRef<'_>,
 ) -> Result<PlayerDetails, String> {
-    player_details_for(state.inner(), &puuid).await
+    player_details_with(state.inner(), &puuid, sync.unwrap_or(true)).await
+}
+
+/// R216: asks for `puuid`'s Player Details data from Riot (the sync an open
+/// from anywhere but Live runs by itself): queued behind the requests before
+/// it, one at a time. A player already queued, loading or done, or failed
+/// less than its backoff ago, is not queued again. The states go out as
+/// `"moreInfo"` events.
+#[tauri::command]
+pub async fn request_more_info(puuid: String, state: AppStateRef<'_>) -> Result<(), String> {
+    if !is_uuid(&puuid) {
+        return Err("invalid player id".into());
+    }
+    crate::more_info::request(state.inner(), &puuid);
+    Ok(())
+}
+
+/// R216: every `Request more information` since the last reset, by puuid
+/// (the `"moreInfo"` event's payload).
+#[tauri::command]
+pub async fn more_info(state: AppStateRef<'_>) -> Result<MoreInfoMap, String> {
+    Ok(state.more_info_snapshot())
+}
+
+/// [`player_details_with`] as an open from anywhere but Live (the tests' door).
+#[cfg(test)]
+pub(crate) async fn player_details_for(
+    st: &Arc<AppState>,
+    puuid: &str,
+) -> Result<PlayerDetails, String> {
+    player_details_with(st, puuid, true).await
 }
 
 /// `player_details` without the Tauri wrapper: the cached details now, with
@@ -102,9 +139,12 @@ pub async fn player_details(
 ///   claim. While it runs the answer carries that weapon's key absent
 ///   (resolving); when it ends, success or failure, the details are rebuilt
 ///   and a name still unknown is `null`.
-pub(crate) async fn player_details_for(
+///
+/// R216: the Riot sync only when `auto_sync`, or for the user's own page.
+pub(crate) async fn player_details_with(
     st: &Arc<AppState>,
     puuid: &str,
+    auto_sync: bool,
 ) -> Result<PlayerDetails, String> {
     if !is_uuid(puuid) {
         return Err("invalid player id".into());
@@ -137,16 +177,22 @@ pub(crate) async fn player_details_for(
         // (R163). The caller still gets its answer; the UI drops it.
         return Ok(details);
     }
+    // R216: from Live, another player's page asks Riot nothing until their
+    // `Request more information` (its sync queues the names then).
+    let session = st.session();
+    let syncs = auto_sync || session.as_ref().is_some_and(|s| s.self_puuid() == puuid);
     // R150: the names this page shows as missing, asked between matches.
-    st.queue_name_fill(details_asks(&details));
+    if syncs {
+        st.queue_name_fill(details_asks(&details));
+    }
 
     if let Some(guard) = resolving {
         // The mark ends before the rebuild, so a name still unknown is `null`.
         crate::details::resolve_skins_in_background(&st, &puuid, guard);
     }
 
-    if let Some(session) = st.session() {
-        if st.claim_details_sync(&puuid) {
+    if let Some(session) = session {
+        if syncs && st.claim_details_sync(&puuid) {
             let puuid = puuid.clone();
             let st = st.clone();
             tauri::async_runtime::spawn(async move {
@@ -158,7 +204,7 @@ pub(crate) async fn player_details_for(
 }
 
 /// How many times the Details sync waits for a hold and runs again (R160).
-const DETAILS_HOLD_RERUNS: u32 = 3;
+pub(crate) const DETAILS_HOLD_RERUNS: u32 = 3;
 
 /// The Riot sync behind an open Player Details page (the caller holds the
 /// 120 s claim, `claim_details_sync`), and what follows it: the card and the
@@ -180,26 +226,16 @@ pub(crate) async fn details_sync_job(
     let mut session = session;
     let mut reruns = 0;
     loop {
-        let ended = crate::sync::sync_details(&st, &session, &puuid).await;
-        let Ok(ended) = ended else {
+        let Ok(ended) = sync_and_refresh(&st, &session, &puuid).await else {
             // The Riot client went away: nothing was synced.
             st.release_details_sync(&puuid);
             return;
         };
-        // The card on screen may have gained matches too — and, for the
-        // user's own page, My Stats (B2).
-        st.reload_slot(&puuid).await;
-        crate::my_stats::notify_if_own(&st, session.self_puuid(), &puuid);
-        crate::details::refresh(&st, &puuid).await;
-        // R153: the sync may have stored matches that put new
-        // teammates into the Top 3; the ones now shown unnamed are
-        // asked too (a puuid already queued or answered blank is not
-        // asked again: `queue_name_fill`, `Repo::names_to_ask`).
-        if let Some(page) = st.open_details_of(&puuid) {
-            st.queue_name_fill(details_asks(&page));
-        }
         match ended {
-            DetailsSync::Done => return,
+            DetailsSync::Done => {
+                st.finish_details_sync(&puuid);
+                return;
+            }
             DetailsSync::Failed => {
                 st.release_details_sync(&puuid);
                 return;
@@ -234,6 +270,31 @@ pub(crate) async fn details_sync_job(
             }
         }
     }
+}
+
+/// One Riot sync of `puuid`'s Player Details data, and what follows it: the
+/// card on screen may have gained matches too — and, for the user's own
+/// page, My Stats (B2) — the open page is rebuilt, and the names it now
+/// lacks are asked. Shared by the open page's own sync
+/// ([`details_sync_job`]) and `Request more information` (R216,
+/// `more_info`). `Err` when the Riot client went away (nothing synced).
+pub(crate) async fn sync_and_refresh(
+    st: &Arc<AppState>,
+    session: &Arc<RiotSession>,
+    puuid: &str,
+) -> Result<DetailsSync, crate::sync::Gone> {
+    let ended = crate::sync::sync_details(st, session, puuid).await?;
+    st.reload_slot(puuid).await;
+    crate::my_stats::notify_if_own(st, session.self_puuid(), puuid);
+    crate::details::refresh(st, puuid).await;
+    // R153: the sync may have stored matches that put new teammates into the
+    // Top 3; the ones now shown unnamed are asked too (a puuid already queued
+    // or answered blank is not asked again: `queue_name_fill`,
+    // `Repo::names_to_ask`).
+    if let Some(page) = st.open_details_of(puuid) {
+        st.queue_name_fill(details_asks(&page));
+    }
+    Ok(ended)
 }
 
 /// R150: the names a Player Details page lacks: the hero's own (a card with

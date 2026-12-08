@@ -20,6 +20,10 @@
 //! - [`Collection`] / [`OwnedSkin`] — the Skins screen (`collection`).
 //! - [`ProfileExtras`] — the profile drawer's per-map record and the
 //!   "in your match" chips of its recent rows (`profile_extras`).
+//! - [`MoreInfoMap`] — R216: the profile's `Request more information`
+//!   requests (the `"moreInfo"` event / `more_info` command).
+
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
@@ -234,7 +238,6 @@ pub struct Settings {
     pub smurf: SmurfLevel,
     pub saved_alert: bool,
     pub sound: bool,
-    pub on_top: bool,
     pub boot: bool,
     pub tray: bool,
 }
@@ -247,7 +250,6 @@ impl Default for Settings {
             smurf: SmurfLevel::Cautious,
             saved_alert: true,
             sound: false,
-            on_top: true,
             boot: true,
             tray: true,
         }
@@ -354,6 +356,39 @@ pub struct ProfileExtras {
     pub live_mates: Vec<LiveMates>,
 }
 
+// ---------------------------------------------------------------------
+// More information (R216)
+// ---------------------------------------------------------------------
+
+/// Where a player's `Request more information` stands. A player with no
+/// entry was never asked for since the last reset (an account change, or a
+/// new match starting): the button shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum MoreInfoState {
+    /// Waiting behind another player's request (one runs at a time).
+    Queued,
+    /// Running: Riot is being asked.
+    Loading,
+    /// Synced: the profile shows what it brought; no button until the next
+    /// reset.
+    Done,
+    /// Riot did not answer (or a hold outlasted the waits): asking again is
+    /// possible from `retry_at_ms`.
+    Failed,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MoreInfo {
+    pub state: MoreInfoState,
+    /// `Failed` only: when the button takes a click again (epoch ms).
+    pub retry_at_ms: Option<i64>,
+}
+
+/// Every player asked about since the last reset, by puuid.
+pub type MoreInfoMap = BTreeMap<String, MoreInfo>;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -371,5 +406,26 @@ mod tests {
         let json = serde_json::to_string(&Settings::default()).unwrap();
         assert!(json.contains("\"enemyFirst\":false"));
         assert!(json.contains("\"smurf\":\"cautious\""));
+    }
+
+    /// A stored copy written before the pin/always-on-top removal carries the
+    /// `onTop` key (`ui_settings` JSON, `v2::settings::load`): an unknown
+    /// legacy key is ignored and the known ones keep their stored values —
+    /// no migration, nothing else resets.
+    #[test]
+    fn legacy_stored_settings_with_on_top_deserialize_without_it() {
+        let legacy =
+            r#"{"highlight":false,"onTop":false,"savedAlert":false,"boot":false,"tray":false}"#;
+        let s: Settings = serde_json::from_str(legacy).unwrap();
+        assert!(!s.highlight);
+        assert!(!s.saved_alert);
+        assert!(!s.boot);
+        assert!(!s.tray);
+        // The keys the legacy copy did not carry still fill from the defaults.
+        assert_eq!(s.smurf, SmurfLevel::Cautious);
+        // The field is gone from the wire: a fresh copy never writes it again.
+        assert!(!serde_json::to_string(&Settings::default())
+            .unwrap()
+            .contains("onTop"));
     }
 }

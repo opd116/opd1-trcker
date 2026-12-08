@@ -484,7 +484,6 @@ export interface Settings {
   smurf: SmurfLevel;
   savedAlert: boolean;
   sound: boolean;
-  onTop: boolean;
   boot: boolean;
   tray: boolean;
 }
@@ -540,3 +539,18 @@ export interface ProfileExtras {
   /** For the player's recent matches: which players of the current live match were in each. */
   liveMates: { matchId: string; puuids: string[] }[];
 }
+
+/**
+ * R216: where a player's `Request more information` stands (`"moreInfo"` event / `more_info` command). No entry: never
+ * asked since the last reset (an account change or a new match starting), so the button shows.
+ */
+export type MoreInfoState = "queued" | "loading" | "done" | "failed";
+
+export interface MoreInfo {
+  state: MoreInfoState;
+  /** `failed` only: when the button takes a click again (epoch ms). */
+  retryAtMs: number | null;
+}
+
+/** Every player asked about since the last reset, by puuid. */
+export type MoreInfoMap = Record<string, MoreInfo>;

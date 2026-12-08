@@ -576,10 +576,14 @@ async fn fetch_missing_details_asking(
         return Ok(DetailsFetch::default());
     }
     let mut claimed: HashMap<String, DetailsFetchGuard> = HashMap::new();
+    // The callers' order is kept (R218: a roster player's party-critical
+    // history matches first); the map alone would shuffle it.
+    let mut mine: Vec<String> = Vec::new();
     let mut busy = Vec::new();
     for id in missing {
         match st.claim_details_fetch(&id) {
             DetailsClaim::Mine(guard) => {
+                mine.push(id.clone());
                 claimed.insert(id, guard);
             }
             DetailsClaim::Busy(waiter) => busy.push((id, waiter)),
@@ -590,7 +594,6 @@ async fn fetch_missing_details_asking(
         claimed.len(),
         busy.len()
     );
-    let mine: Vec<String> = claimed.keys().cloned().collect();
 
     let mut pending = mine.into_iter();
     let mut set = JoinSet::new();
@@ -780,7 +783,7 @@ pub async fn sync_matches(
     puuid: &str,
 ) -> Result<MatchesOutcome, Gone> {
     let p = puuid.to_string();
-    let mut ids: Vec<String> = st
+    let comp_ids: Vec<String> = st
         .db(move |repo| {
             Ok(recent_comp_updates(repo.conn(), &p, 5)?
                 .into_iter()
@@ -790,6 +793,9 @@ pub async fn sync_matches(
         .await
         .unwrap_or_default();
 
+    // R218: the history's two matches go first — party detection reads
+    // them — then the newest five competitive ones the card's stats need.
+    let mut ids: Vec<String> = Vec::new();
     let mut partial = false;
     let mut held: Option<Duration> = None;
     let mut hold = |left: Duration| held = Some(held.map_or(left, |h| h.max(left)));
@@ -820,6 +826,7 @@ pub async fn sync_matches(
             false
         }
     };
+    ids.extend(comp_ids);
     // A history that did not answer, held or failed, leaves no fresh history
     // (`history_ok`): party marks wait. Only a real failure is `partial`.
     // R167: the players of the matches this phase stores are queued as each

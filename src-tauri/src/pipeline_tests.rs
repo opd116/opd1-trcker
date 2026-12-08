@@ -62,6 +62,8 @@ struct Recorder {
     panic_on_my_stats: std::sync::atomic::AtomicBool,
     /// R189: every `"status"` emission.
     statuses: Mutex<Vec<opd1_core::wire::AppStatus>>,
+    /// R216: every `"moreInfo"` emission.
+    more_info: Mutex<Vec<opd1_core::wire::MoreInfoMap>>,
 }
 
 struct Sink(Arc<Recorder>);
@@ -91,6 +93,9 @@ impl EventSink for Sink {
     }
     fn status(&self, status: &opd1_core::wire::AppStatus) {
         self.0.statuses.lock().unwrap().push(status.clone());
+    }
+    fn more_info(&self, states: &opd1_core::wire::MoreInfoMap) {
+        self.0.more_info.lock().unwrap().push(states.clone());
     }
 }
 
@@ -282,6 +287,11 @@ impl Harness {
     /// R189: every `"status"` event the sink has received, oldest first.
     pub(crate) fn status_events(&self) -> Vec<opd1_core::wire::AppStatus> {
         self.rec.statuses.lock().unwrap().clone()
+    }
+
+    /// R216: every `"moreInfo"` event the sink has received, oldest first.
+    pub(crate) fn more_info_events(&self) -> Vec<opd1_core::wire::MoreInfoMap> {
+        self.rec.more_info.lock().unwrap().clone()
     }
 }
 
@@ -1426,6 +1436,10 @@ mod status;
 /// with no self card is still announced (own file; same harness).
 #[cfg(test)]
 mod account;
+
+/// R216's `Request more information` tests (their own file; same harness).
+#[cfg(test)]
+mod more_info;
 
 /// R163's keyed close and late-open tests (their own file; same harness).
 #[cfg(test)]

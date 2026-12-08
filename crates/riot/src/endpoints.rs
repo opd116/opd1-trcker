@@ -503,6 +503,13 @@ pub struct CoreGamePlayer {
 pub struct CoreGameMatchResponse {
     #[serde(rename = "MapID", default, deserialize_with = "null_to_default")]
     pub map_id: String,
+    /// `Matchmaking`, `CustomGame`, `ShootingRange` (the Range), …
+    #[serde(
+        rename = "ProvisioningFlow",
+        default,
+        deserialize_with = "null_to_default"
+    )]
+    pub provisioning_flow: String,
     /// A player without a `Subject` is dropped (R166).
     #[serde(rename = "Players", default, deserialize_with = "lenient_list")]
     pub players: Vec<CoreGamePlayer>,

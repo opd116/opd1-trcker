@@ -15,7 +15,7 @@
   import { retryBg, retryImg } from "../../lib/imgRetry";
   import { agentName } from "../../lib/meta";
   import { MORE_RETRY_LABEL, moreButton } from "../../lib/moreInfo";
-  import { nameView, partyChip, statCells } from "../../lib/profile";
+  import { nameView, partyChip, rememberedNote, statCells } from "../../lib/profile";
   import { closeProfile, go, router } from "../../lib/router.svelte";
   import { live, meta, myStatsForSelf, openDetails } from "../../lib/stores";
   import { tip } from "../../lib/tooltip.svelte";
@@ -45,7 +45,7 @@
   const sub = $derived.by(() => {
     if (!card) return undefined;
     const lv = card.level === undefined ? undefined : card.level === null ? "—" : String(card.level);
-    return { agent: agent || null, level: lv, remembered: nv?.style === "remembered" };
+    return { agent: agent || null, level: lv, note: rememberedNote(card.name) };
   });
   const party = $derived(liveCard && inMatch ? partyChip(liveCard, $live, $meta) : null);
   const saved = $derived(isSaved($marks, puuid));
@@ -393,9 +393,7 @@
               <Skel w={120} h={13} block />
             {:else}
               <span class="sub"
-                >{sub.agent ? `${sub.agent} · Level ` : "Level "}{#if sub.level === undefined}<Skel w={28} h={11} />{:else}{sub.level}{/if}{sub.remembered
-                  ? " · name remembered from an earlier match"
-                  : ""}</span
+                >{sub.agent ? `${sub.agent} · Level ` : "Level "}{#if sub.level === undefined}<Skel w={28} h={11} />{:else}{sub.level}{/if}{sub.note}</span
               >
             {/if}
             {#if party}

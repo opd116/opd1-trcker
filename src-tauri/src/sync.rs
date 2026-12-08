@@ -68,7 +68,7 @@ use serde::{Deserialize, Serialize};
 use tokio::task::JoinSet;
 
 use opd1_core::db::repo::{CompUpdateRow, HistoryEntry, MmrSnapshot, NameAsk};
-use opd1_core::presence::{decode_presence, Stage};
+use opd1_core::presence::surely_between_matches;
 use opd1_riot::endpoints::{MatchDetailsResponse, MatchHistoryResponse};
 use opd1_riot::to_core::{comp_update_rows_from_response, match_from_details};
 use opd1_riot::{RiotError, RiotSession, VisiblePuuid};
@@ -191,6 +191,7 @@ pub fn counts_toward_skip(e: &RiotError) -> bool {
         | RiotError::AuthFailed(_)
         | RiotError::RateLimited
         | RiotError::Held(_)
+        | RiotError::NotSent
         | RiotError::Http(_) => false,
     }
 }
@@ -2123,31 +2124,24 @@ pub async fn fill_names_step(st: &Arc<AppState>, session: &RiotSession) -> Resul
         return Ok(());
     }
 
-    // R165 finding 9 (second half): the model only learns of Agent Select at
-    // the poll loop's next presence tick, up to 2 s after Riot changed it, and
-    // those players may be hidden there (a party member hidden in the Lobby is
-    // asked on purpose, R153). One local read, only now that a request is
-    // about to go out: when the user's own presence already says a match
-    // began, nothing is sent and the asks stay (`held` puts them back, nobody
-    // marked), and the fill stands down until the poll loop has seen the stage.
-    // A read that fails changes nothing: names are not held up by a local
-    // hiccup.
-    if matches!(
-        own_stage_now(session).await,
-        Some(Stage::Pregame | Stage::Ingame)
-    ) {
-        log::debug!("names fill not sent: the presence says a match has started");
-        lock(&st.live).stand_down_fill(FILL_RACE_STAND_DOWN);
-        return Ok(());
-    }
-
-    // The call can wait (a hold, a 429's resend) after the checks above. A
-    // free-for-all match that begins meanwhile changes no view (R41), so no
-    // stage change aborts this worker: the call itself gives up as soon as
-    // the poll loop sees a match, before anything more is sent (`held` puts
-    // the asks back).
+    // R165 finding 9 (second half), review 2026-12 H2: the model only learns
+    // of Agent Select at the poll loop's next presence tick, up to 2 s after
+    // Riot changed it (later when the loop itself waits on a hold), and those
+    // players may be hidden there (a party member hidden in the Lobby is
+    // asked on purpose, R153). So right before every send of this call (the
+    // first, a 429's resend and the 5xx retry, each after any wait for a hold
+    // or a rate token), one local read of the user's own presence must prove
+    // that no match runs: the menus or the Range. Agent Select, a match, a
+    // loop state this app does not know and a failed read all send nothing;
+    // the asks stay (`held` puts them back, nobody marked) and the fill
+    // stands down until the poll loop has seen the stage.
+    //
+    // A free-for-all that begins while the call waits changes no view (R41),
+    // so no stage change aborts this worker: the call also gives up as soon
+    // as the poll loop sees a match.
+    let may_send = || own_presence_between_matches(session);
     let names = tokio::select! {
-        r = session.names(&visible) => r,
+        r = session.names_gated(&visible, &may_send) => r,
         () = until_in_match(st) => {
             log::debug!("names fill dropped: a match began while it waited");
             return Ok(());
@@ -2157,6 +2151,11 @@ pub async fn fill_names_step(st: &Arc<AppState>, session: &RiotSession) -> Resul
         Ok(entries) => entries,
         // Nothing was answered: `held` keeps the asks for the next connection.
         Err(RiotError::ClientGone) => return Err(Gone),
+        Err(RiotError::NotSent) => {
+            log::debug!("names fill not sent: the presence does not say the menus");
+            lock(&st.live).stand_down_fill(FILL_RACE_STAND_DOWN);
+            return Ok(());
+        }
         // R160: not sent because of a hold: the asks go back to the queue
         // (`held` does it) and wait for the hold to end.
         Err(RiotError::Held(left)) => {
@@ -2216,12 +2215,15 @@ pub async fn fill_names_step(st: &Arc<AppState>, session: &RiotSession) -> Resul
 /// presence was only a blip and the asks go out.
 const FILL_RACE_STAND_DOWN: Duration = Duration::from_secs(3);
 
-/// The user's own stage from one local presence read; `None` when the read
-/// fails or VALORANT shows no presence.
-async fn own_stage_now(session: &RiotSession) -> Option<Stage> {
-    let presences = session.presences().await.ok()?;
-    let private = own_valorant_private(&presences, session.self_puuid())?;
-    decode_presence(&private).map(|p| p.stage)
+/// Review 2026-12 H2: one local presence read proves that no match runs (the
+/// menus or the Range, [`surely_between_matches`]). A failed read, no
+/// VALORANT presence and an unknown loop state are no proof.
+async fn own_presence_between_matches(session: &RiotSession) -> bool {
+    let Ok(presences) = session.presences().await else {
+        return false;
+    };
+    own_valorant_private(&presences, session.self_puuid())
+        .is_some_and(|private| surely_between_matches(&private))
 }
 
 /// The asks a names-fill step has taken off the queue and had no answer for

@@ -1101,6 +1101,25 @@ impl RiotSession {
     /// player's PUUID here — see [`VisiblePuuid`] and CLAUDE.md's "never
     /// request a hidden player's name from any endpoint".
     pub async fn names(&self, puuids: &[VisiblePuuid]) -> Result<Vec<NameServiceEntry>, RiotError> {
+        self.names_gated(puuids, &|| std::future::ready(true)).await
+    }
+
+    /// [`names`](Self::names) with the caller's own last check (review
+    /// 2026-12 H2): `may_send` runs right before every send, the first, a
+    /// 429's resend and the one 5xx retry alike, after any wait; `false` ends
+    /// the call with [`RiotError::NotSent`] and nothing goes out. The names
+    /// fill passes "the user's own presence says the menus" (R150: players
+    /// who hid their names during the last match are asked only between
+    /// matches).
+    pub async fn names_gated<G, Fut>(
+        &self,
+        puuids: &[VisiblePuuid],
+        may_send: &G,
+    ) -> Result<Vec<NameServiceEntry>, RiotError>
+    where
+        G: Fn() -> Fut,
+        Fut: std::future::Future<Output = bool>,
+    {
         let body: Vec<&str> = puuids.iter().map(VisiblePuuid::as_str).collect();
         let body = serde_json::to_value(&body).map_err(|e| RiotError::Decode(e.to_string()))?;
         // R166 (Scout: retries across builds): one more try, after a short
@@ -1108,7 +1127,10 @@ impl RiotSession {
         // `VisiblePuuid`s: the privacy gate is the argument type, not this loop.
         let mut retried = false;
         let raw: Value = loop {
-            match self.pd_put("/name-service/v2/players", &body).await {
+            match self
+                .pd_put("/name-service/v2/players", &body, may_send)
+                .await
+            {
                 Err(RiotError::Status(code, _)) if code >= 500 && !retried => {}
                 Err(RiotError::Http(_)) if !retried => {}
                 other => break other?,

@@ -42,7 +42,8 @@ pub fn second_launch(minimized: bool) -> SecondLaunch {
 pub enum Launch {
     /// No other copy: this one runs, and keeps the name.
     First(Primary),
-    /// A copy is already running.
+    /// A copy is already running (Windows only).
+    #[cfg_attr(not(windows), allow(dead_code))]
     Second(Secondary),
 }
 

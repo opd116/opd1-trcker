@@ -3549,10 +3549,22 @@ mod tests {
             .count()
     }
 
+    /// The local client answers no presence (404), above the harness's
+    /// default `MENUS` one: the game is not up yet.
+    async fn mock_no_presence(h: &Harness) {
+        Mock::given(method("GET"))
+            .and(path("/chat/v4/presences"))
+            .respond_with(ResponseTemplate::new(404))
+            .with_priority(100)
+            .mount(&h.server)
+            .await;
+    }
+
     #[tokio::test]
     async fn the_current_act_is_asked_once_when_the_game_shows_up_never_while_closed() {
         // R162, like R137: the session is stale while VALORANT is closed.
         let h = harness().await;
+        mock_no_presence(&h).await;
         let mut poller = Poller::new(h.st.clone());
         poller.on_connected(h.session.clone()).await;
         sleep(Duration::from_millis(300)).await;
@@ -3681,10 +3693,11 @@ mod tests {
         // The connect itself (the Closed card), then a presence call that
         // fails: no verdict, the app has not looked at the game yet.
         let h = harness().await;
+        mock_no_presence(&h).await;
         let mut poller = Poller::new(h.st.clone());
         poller.on_connected(h.session.clone()).await;
         assert!(!h.st.live_state().settled);
-        poller.presence_tick(&h.session).await.unwrap(); // no presence mock: 404
+        poller.presence_tick(&h.session).await.unwrap(); // 404
         assert!(!h.st.live_state().settled);
         assert_eq!(poller.presence_errors, 1);
         poller.stop_worker();

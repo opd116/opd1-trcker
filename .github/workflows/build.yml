@@ -294,8 +294,8 @@ jobs:
       - name: Guard (the baseline PNGs exist)
         run: |
           count=$(find ui/tests/baselines/compact -maxdepth 1 -type f -name '*.png' | wc -l)
-          if [ "$count" -ne 33 ]; then
-            echo "::error title=Incomplete Compact baselines::expected all 33 approved viewport/state references, found $count"
+          if [ "$count" -ne 37 ]; then
+            echo "::error title=Incomplete Compact baselines::expected all 37 approved viewport/state references, found $count"
             exit 1
           fi
           echo "$count baseline PNGs"

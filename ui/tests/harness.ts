@@ -162,7 +162,8 @@ export type OpenOpts = {
   clock?: "fixed" | "manual";
   /**
    * Wait for the data the screen asks for after it opens (default): until nothing under #app is `aria-busy="true"`.
-   * Off for the scenes whose answer never comes (`*-loading`), which are left showing their skeleton.
+   * Off for the scenes whose answer never comes (`*-loading`), which are left showing their skeleton (their page's and
+   * drawer's code is still waited for).
    */
   waitData?: boolean;
 };
@@ -211,6 +212,9 @@ export async function openScene(page: Page, scene: string, params: Record<string
   await gotoApp(page, sceneUrl(scene, params));
   await page.locator("#app main.main, #app .glance").first().waitFor();
   if (opts.waitData ?? !scene.endsWith("-loading")) await waitIdle(page);
+  // A scene left loading still waits for the code of its page and drawer (R219 loads them on first open): the drawer
+  // arriving after the checks began would cover what they had already counted as on screen.
+  else await page.waitForFunction(() => document.querySelector('#app .blank[aria-busy="true"], #app .gone[aria-busy="true"]') === null);
   await settle(page);
   if (opts.clock === "manual") await pauseHere(page);
 }

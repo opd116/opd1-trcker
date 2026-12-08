@@ -49,6 +49,12 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # (same 0.1.7 in Cargo.lock); Windows only, so nothing is compiled elsewhere.
 [target.'cfg(windows)'.dependencies]
 windows-version = "0.1"
+# Lightness: the hidden window asks WebView2 for a low memory target
+# (`v2::window::set_webview_visible`, `ICoreWebView2_19`). Both crates are
+# already in the tree through wry (same 0.39 / 0.62 in Cargo.lock): no new
+# crate, only the interface Tauri does not wrap.
+webview2-com = "0.39"
+windows-core = "0.62"
 
 # R189/R193 (user-approved, 2026-10-22): "Launch with Windows" (the `boot`
 # setting), starting minimized in the tray (`--minimized`). `auto-launch` is

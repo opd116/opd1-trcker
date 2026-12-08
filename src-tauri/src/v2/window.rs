@@ -131,14 +131,47 @@ fn show_main(app: &AppHandle) {
 /// radar, the pulsing dots and the 1 s clocks kept rendering in the tray for
 /// days. Hidden, the page reads `document.hidden` and Chromium stops drawing
 /// and throttles its timers; Rust (the poll loop, the toasts) is unaffected.
+///
+/// Lightness: hidden, WebView2 is also asked to keep its memory low
+/// (`MemoryUsageTargetLevel` LOW: it trims caches and may page out the
+/// renderer's working set) and back to normal before it shows again. A
+/// runtime too old for that interface only logs it.
 fn set_webview_visible(w: &WebviewWindow, visible: bool) {
     #[cfg(windows)]
     {
+        use webview2_com::Microsoft::Web::WebView2::Win32::{
+            ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+        };
+        use windows_core::Interface as _;
         let done = w.with_webview(move |wv| {
-            // SAFETY: a plain COM call on the live controller WebView2 handed
-            // Tauri, made on the main thread `with_webview` runs it on.
-            if let Err(e) = unsafe { wv.controller().SetIsVisible(visible) } {
+            let controller = wv.controller();
+            let level = if visible {
+                COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+            } else {
+                COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+            };
+            // SAFETY: plain COM calls on the live controller WebView2 handed
+            // Tauri, made on the main thread `with_webview` runs them on.
+            let memory = |level| unsafe {
+                controller
+                    .CoreWebView2()
+                    .and_then(|core| core.cast::<ICoreWebView2_19>())
+                    .and_then(|core| core.SetMemoryUsageTargetLevel(level))
+            };
+            // Normal memory before the page shows; low only once it is hidden.
+            if visible {
+                if let Err(e) = memory(level) {
+                    log::debug!("webview memory target (normal): {e}");
+                }
+            }
+            if let Err(e) = unsafe { controller.SetIsVisible(visible) } {
                 log::debug!("webview visibility ({visible}): {e}");
+            }
+            if !visible {
+                if let Err(e) = memory(level) {
+                    log::debug!("webview memory target (low): {e}");
+                }
             }
         });
         if let Err(e) = done {

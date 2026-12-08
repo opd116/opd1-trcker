@@ -359,15 +359,16 @@ jobs:
       - name: Commit and push the baselines
         run: |
           files=()
-          for state in live-ingame live-pregame live-peak live-waiting live-lobby live-recap profile profile-hidden saved history scoreboard comp skins ascii settings about; do
+          for state in live-ingame live-pregame live-peak live-waiting live-lobby live-recap profile profile-hidden profile-more-loading profile-more-failed saved history scoreboard comp skins ascii settings about; do
             for size in 700x860 680x760; do
               file="ui/tests/baselines/compact/$state-$size.png"
               if [ ! -f "$file" ]; then echo "::error::missing required Compact reference: $file"; exit 1; fi
               files+=("$file")
             done
           done
-          files+=("ui/tests/baselines/compact/live-glance-420x420.png")
-          if [ ! -f "${files[32]}" ]; then echo "::error::missing square Glance reference"; exit 1; fi
+          glance="ui/tests/baselines/compact/live-glance-420x420.png"
+          if [ ! -f "$glance" ]; then echo "::error::missing square Glance reference"; exit 1; fi
+          files+=("$glance")
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -- "${files[@]}"

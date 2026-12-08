@@ -1569,6 +1569,14 @@ Every ruling made while building OPD1 TRCKER, in number order (R1 to R176). Each
 - **Tests:** core `party_same_party_id_on_opposite_sides_is_confirmed`, `party_warm_up_deathmatch_in_between_is_confirmed`, `party_trio_and_two_duos_on_one_screen`; pipeline `the_history_matches_party_detection_reads_are_downloaded_before_the_competitive_ones`; the real-capture replay now asserts both enemy duos; Vitest `party (R218)`; Playwright `R218: split and interleaved parties` at both sizes.
 - **Status:** active.
 
+### R219 - Lightness pass (2026-12-08)
+
+- **What:** The user asked Claude, 2026-12-08, to keep improving and fixing on its own, especially lightness ("ما يستهلك أداء"), deciding by itself. Measured first: idle Live, lobby, waiting and profile do no layout or style work between updates (Chromium metrics over 5 s), so the changes target startup and memory: (1) every page but Live, and the profile drawer, load on first open (dynamic `import()`); the startup bundle drops from 313 KB to 180 KB of JS and from 117 KB to 45 KB of CSS, and a loading page or drawer is `aria-busy` like one waiting for data. (2) While the window is hidden (tray, minimized) WebView2 is asked for a low memory target (`ICoreWebView2_19::SetMemoryUsageTargetLevel`), normal again before it shows. (3) A new image kind `mapThumb` (the map splash at 520 px) for the History rows and the last-match card, which showed the 1000 px splash in 244x58 / 342x84 boxes (about 2.2 MB of decoded image each, now about a quarter).
+- **Why:** lightness is priority #1; the app spends most of its life hidden in the tray, and most sessions never open Skins, ASCII or Competitive.
+- **Cost:** the first open of a page or the drawer waits for its code (local, a few ms); the Windows memory target needs WebView2 runtime 1.0.2210+ and only logs on older ones.
+- **Not changed (measured, already light):** the presence poll (every 2 s while VALORANT runs, 5 s while it does not; a few KB to tens of KB of JSON), the radar, dot and shimmer animations (compositor transforms only, and stopped while hidden), the live-state emit (deduplicated by bytes).
+- **Status:** active.
+
 ## User decisions index
 
 Each row is a dated block of `docs/requirements-raw.md`, in file order. That file is the source of truth for the user's wishes; never reword it, only append supersession markers.
@@ -1596,3 +1604,4 @@ Each row is a dated block of `docs/requirements-raw.md`, in file order. That fil
 | 2026-12-03 | `2026-12-03 — بيانات حقيقية للاختبار` | The user's real captures are added as test data with names lightly changed (two letters added), ranks/levels kept (R215); the tracker is replayed through every stage on them. |
 | 2026-12-03 | `2026-12-03 — اعتماد Compact كتصميم البرنامج` | The Compact design (Drive copy = branch `feat/compact-redesign`) replaces v2 in the app; moved with its fixes and tests (R217); R216 later as its own step. |
 | 2026-12-07 | `2026-12-07 — الـ party ما يطلع أحيانًا (R218)` | Duos, trios and duo+duo sometimes not shown on either team; fixed by the party-id rule over the last two shared matches, the fetch order and the spine through rows between members (R218). |
+| 2026-12-08 | `2026-12-08 — تحسينات وتخفيف بدون رجوع للمستخدم (R219)` | Keep improving, fixing and testing on your own, lighter on performance; decide by yourself (R219). |

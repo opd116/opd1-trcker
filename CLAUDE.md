@@ -30,6 +30,7 @@ The name is spelled `OPD1 TRCKER` on purpose. Never "correct" it to TRACKER.
 | R216 | 2026-11-06 | deferred | Profile `Request more information` button instead of auto-loading 20 matches; next, separate step |
 | R217 | 2026-12-03 | active | Compact is the app's design on main (replaces v2), with its fixes and tests |
 | R218 | 2026-12-07 | active | Party fix: same `partyId` in any shared match of the last two confirms (any team, custom/warm-up); history details fetched first; spine runs through rows between members, overlapping groups in separate lanes |
+| R219 | 2026-12-08 | active | Lightness pass: pages other than Live and the profile drawer load on first open; WebView2 low memory target while hidden; 520px `mapThumb` for small map boxes |
 
 
 ## Working with the user

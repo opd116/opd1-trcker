@@ -4,7 +4,15 @@
 
 Read `AGENTS.md`, `CLAUDE.md`, then the relevant user requirements and decisions. No agent plugin, external design folder or special handoff command is required.
 
-## Party detection fix (R218) - 2026-12-07 (current state)
+## Lightness pass (R219) - 2026-12-08 (current state)
+
+- **User request:** keep improving, fixing and testing on your own, especially lightness; decide by yourself.
+- **Measured first:** idle Live, lobby, waiting and profile do no layout or style work between updates (Chromium metrics over 5 s); presence polls are small; images were already downscaled per kind; the WebView was already made invisible while hidden. So the work targets startup and hidden-window memory.
+- **Done:** `82546b0` + `a87271f` every page but Live, and the profile drawer, load on first open (`ui/src/App.svelte` dynamic `import()`, `aria-busy` while the code loads; `ui/src/lib/bundle.test.ts` keeps it that way): startup JS 313 → 180 KB, CSS 117 → 45 KB. `e07e80a` WebView2 low memory target while hidden, normal before showing (`src-tauri/src/v2/window.rs`). `09657f0` image kind `mapThumb` (map splash at 520 px) for History rows and the last-match card, about a quarter of the decoded memory of the 1000 px splash.
+- **Verification (local, Linux):** cargo fmt/clippy `-D warnings`/test workspace green; svelte-check 0/0; Vitest green; Playwright functional green (visual CI-only). The first CI run after lazy loading caught two visual tests reading images before the page code had arrived; `a87271f` marks the loading page busy so `waitIdle` waits (reproduced locally before, gone after). The Windows-only memory-target code compiled in CI's installer job.
+- **Next:** the user's Windows check (party marks in real matches, History/profile open speed, the app hidden in the tray); merge only on the user's word; then R216.
+
+## Party detection fix (R218) - 2026-12-07
 
 - **User report:** duos, trios and duo+duo, on either team, sometimes got no party spine.
 - **Causes found (real capture + code):** (1) the confirmed rule read only the newest match's `partyId`, same team only: a real enemy duo whose newest game was a 1v1 custom (opposite sides, one party id) was missed, and a solo warm-up Deathmatch hides parties the same way; (2) the matches phase fetched the history's two matches last, and a hash map shuffled the order, so holds starved the party evidence; (3) the UI joined adjacent rows only, so members split by another player got loose stubs.

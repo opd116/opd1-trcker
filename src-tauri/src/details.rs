@@ -334,6 +334,9 @@ pub async fn refresh(st: &Arc<AppState>, puuid: &str) {
 
 /// Everything cached for `puuid`'s details view.
 pub async fn build(st: &Arc<AppState>, puuid: &str) -> Result<PlayerDetails, String> {
+    #[cfg(test)]
+    st.details_builds
+        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let (on_screen, hidden_now, raw_loadout, self_puuid) = {
         let live = lock(&st.live);
         (

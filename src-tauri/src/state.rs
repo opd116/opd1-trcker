@@ -1965,6 +1965,9 @@ impl CarriedHolds {
 pub const DETAILS_404_PAUSE: Duration = Duration::from_secs(10 * 60);
 
 pub struct AppState {
+    /// Tests only: how many Player Details builds ran (review L6).
+    #[cfg(test)]
+    pub(crate) details_builds: std::sync::atomic::AtomicUsize,
     sink: Box<dyn EventSink>,
     repo: Arc<Mutex<Repo>>,
     pub assets: Arc<AssetCache>,
@@ -2130,6 +2133,8 @@ impl AppState {
             details_rerun: Mutex::new(HashSet::new()),
             skins_inflight: Mutex::new(HashMap::new()),
             skins_tried: Mutex::new(None),
+            #[cfg(test)]
+            details_builds: std::sync::atomic::AtomicUsize::new(0),
             open_details: Mutex::new(None),
             details_inflight: Mutex::new(HashMap::new()),
             details_404: Mutex::new(HashMap::new()),

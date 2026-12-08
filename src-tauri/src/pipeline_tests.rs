@@ -35,7 +35,7 @@ use crate::sync::{fetch_self_name, run_worker, sync_player};
 
 pub(crate) const ME: &str = "aaaaaaaa-0000-0000-0000-000000000001";
 const HIDDEN: &str = "bbbbbbbb-0000-0000-0000-000000000002";
-const OTHER: &str = "cccccccc-0000-0000-0000-000000000003";
+pub(crate) const OTHER: &str = "cccccccc-0000-0000-0000-000000000003";
 /// Incognito, and never in a match with ME: their name is only in the DB
 /// from someone else's match (a known name from another match, R145).
 const STRANGER: &str = "dddddddd-0000-0000-0000-000000000004";

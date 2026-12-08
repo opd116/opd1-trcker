@@ -1693,6 +1693,16 @@ impl Poller {
         }
 
         let reread_rows = std::mem::take(&mut self.reload_roster_rows);
+        // Review L6: the same stage, map and players, each as before (no lock,
+        // team or hidden-flag change): an open profile has nothing to follow.
+        let unchanged = {
+            let live = lock(&self.st.live);
+            !reread_rows
+                && live.stage == stage
+                && live.map_path == map_path
+                && live.slots.len() == roster.len()
+                && live.slots.iter().zip(&roster).all(|(s, r)| &s.roster == r)
+        };
         let new_players: Vec<RosterPlayer> = {
             let live = lock(&self.st.live);
             roster
@@ -1837,8 +1847,11 @@ impl Poller {
         // An open Details of someone on this roster follows it (a lock-in,
         // a team change): it is a snapshot otherwise. Before the worker
         // starts, so a caller that stops the worker right after this returns
-        // is not racing a sync this rebuild gave time to run.
-        crate::details::refresh_open_after_live_change(&self.st).await;
+        // is not racing a sync this rebuild gave time to run. Not for a
+        // roster that did not change (the Agent Select re-poll, review L6).
+        if !unchanged {
+            crate::details::refresh_open_after_live_change(&self.st).await;
+        }
         self.ensure_worker(session);
         // R189: last, so the cards and the worker never wait on it.
         if matches!(stage, Stage::Pregame | Stage::Ingame) {
@@ -2370,8 +2383,11 @@ mod tests {
     use crate::pipeline_tests::comp_backfill::{
         mount_comp_feed, row_id, store_comp_anchor_for, stored_comp_anchor, stored_comp_anchor_of,
     };
-    use crate::pipeline_tests::{card_json, harness, roster, session_with_other_wait, Harness, ME};
+    use crate::pipeline_tests::{
+        card_json, harness, roster, session_with_other_wait, Harness, ME, OTHER,
+    };
     use crate::store::{save_player, PlayerUpdate};
+    use opd1_core::model::Team;
 
     // -- the remembered-name recency rule (R145) ----------------------
 
@@ -4579,6 +4595,40 @@ mod tests {
             .filter(|r| r.url.path() == player)
             .count();
         assert_eq!(asked, 1, "one try, then a wait before the next");
+    }
+
+    #[tokio::test]
+    async fn an_open_profile_is_rebuilt_only_when_the_roster_changed() {
+        // Review L6: Agent Select re-reads the pregame match every 3 s; an open
+        // drawer was rebuilt from the DB each time though nothing changed.
+        use std::sync::atomic::Ordering;
+        let h = harness().await;
+        let mut poller = Poller::held(h.st.clone());
+        poller.stage = Stage::Pregame;
+        let mut ally = roster(OTHER, false);
+        ally.team = Team::Ally;
+        ally.team_id = "Blue".into();
+        ally.selection_state = String::new();
+        let rows = |ally: &RosterPlayer| vec![roster(ME, false), ally.clone()];
+        poller
+            .apply_roster(&h.session, Stage::Pregame, None, rows(&ally))
+            .await;
+        crate::commands::player_details_with(&h.st, OTHER, false)
+            .await
+            .unwrap();
+        let builds = || h.st.details_builds.load(Ordering::Relaxed);
+        let before = builds();
+
+        poller
+            .apply_roster(&h.session, Stage::Pregame, None, rows(&ally))
+            .await;
+        assert_eq!(builds(), before, "the same roster: no rebuild");
+
+        ally.selection_state = "locked".into();
+        poller
+            .apply_roster(&h.session, Stage::Pregame, None, rows(&ally))
+            .await;
+        assert_eq!(builds(), before + 1, "a lock-in: rebuilt");
     }
 
     #[tokio::test]

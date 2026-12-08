@@ -11,6 +11,7 @@ export type AssetKind =
   | "cardSmall"
   | "cardWide"
   | "mapSplash"
+  | "mapThumb"
   | "weaponIcon"
   | "skinLevel";
 
@@ -48,6 +49,7 @@ function devCdnUrl(kind: AssetKind, id: string | number): string {
     case "mapList":
       return `${DEV_CDN}/maps/${id}/listviewicon.png`;
     case "mapSplash":
+    case "mapThumb":
       return `${DEV_CDN}/maps/${id}/splash.png`;
     case "chroma":
       return `${DEV_CDN}/weaponskinchromas/${id}/fullrender.png`;

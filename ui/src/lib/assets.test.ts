@@ -11,6 +11,7 @@ const KINDS: AssetKind[] = [
   "cardSmall",
   "cardWide",
   "mapSplash",
+  "mapThumb",
   "weaponIcon",
   "skinLevel",
 ];
@@ -86,5 +87,7 @@ describe("assetUrl in the DEV browser", () => {
     expect(assetUrl("cardSmall", "P")).toBe(`${CDN}/playercards/P/smallart.png`);
     expect(assetUrl("cardWide", "P")).toBe(`${CDN}/playercards/P/wideart.png`);
     expect(assetUrl("mapSplash", "M")).toBe(`${CDN}/maps/M/splash.png`);
+    // The small map boxes' variant: the same art (the backend serves it 520px wide).
+    expect(assetUrl("mapThumb", "M")).toBe(`${CDN}/maps/M/splash.png`);
   });
 });

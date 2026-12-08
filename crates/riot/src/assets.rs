@@ -222,6 +222,11 @@ pub enum AssetKind {
     MapList,
     /// `/v1/maps`' `splash`. `id` = map uuid.
     MapSplash,
+    /// The same `splash`, downscaled to 520px wide for the small cover-cropped
+    /// boxes (History rows 244x58, the waiting screen's last match 342x84):
+    /// a quarter of [`MapSplash`](Self::MapSplash)'s decoded memory per
+    /// image. `id` = map uuid.
+    MapThumb,
     /// `/v1/weapons/skinchromas/{uuid}`'s `fullRender`, downscaled to 256px
     /// wide. `id` = chroma uuid.
     Chroma,
@@ -249,6 +254,7 @@ impl AssetKind {
             AssetKind::Tier => "tier",
             AssetKind::MapList => "mapList",
             AssetKind::MapSplash => "mapSplash",
+            AssetKind::MapThumb => "mapThumb",
             AssetKind::Chroma => "chroma",
             AssetKind::ContentTier => "contentTier",
             AssetKind::WeaponIcon => "weaponIcon",
@@ -265,7 +271,10 @@ impl AssetKind {
             AssetKind::Tier => Some(128),       // 256px source, shown small
             AssetKind::CardLarge => Some(160),  // shown <=109px wide; 160 covers 150% DPI (R79)
             AssetKind::MapSplash => Some(1000), // 1920px source, shown <=1000px wide
-            AssetKind::Chroma => Some(256),     // wide render, shown <=108x38 (R79)
+            // Cover-cropped at 244x58 / 342x84: width binds, 342 css px x 1.5
+            // DPR = 513 device px.
+            AssetKind::MapThumb => Some(520),
+            AssetKind::Chroma => Some(256), // wide render, shown <=108x38 (R79)
             AssetKind::ContentTier => Some(32), // 256px source, shown 13x13
             // R189: weapon silhouettes (~500px wide sources) shown as small
             // filter/tile icons; skin artwork (~512px wide) shown on tiles.
@@ -276,7 +285,7 @@ impl AssetKind {
             // The 150x56 box binds on height: 56 css px x 1.5 DPR = 84 device
             // px, and 384 wide keeps 84 high at the source's 4.56 aspect.
             AssetKind::MapList => Some(384),
-            // Not shown anywhere (no `assetUrl` use): nothing to shrink.
+            // Already small sources (128x128, 452x128), shown at about that size.
             AssetKind::CardSmall | AssetKind::CardWide => None,
         }
     }
@@ -296,6 +305,7 @@ fn validate_id(kind: AssetKind, id: &str) -> Result<(), AssetError> {
         | AssetKind::CardLarge
         | AssetKind::MapList
         | AssetKind::MapSplash
+        | AssetKind::MapThumb
         | AssetKind::Chroma
         | AssetKind::ContentTier
         | AssetKind::WeaponIcon
@@ -1474,7 +1484,7 @@ impl AssetCache {
                     .map(|m| m.list_view_icon.clone())
                     .ok_or(AssetError::NotFound)
             }
-            AssetKind::MapSplash => {
+            AssetKind::MapSplash | AssetKind::MapThumb => {
                 let tables = self.tables_snapshot()?;
                 tables
                     .maps
@@ -2054,6 +2064,7 @@ mod tests {
             AssetKind::ContentTier,
             AssetKind::MapList,
             AssetKind::MapSplash,
+            AssetKind::MapThumb,
             AssetKind::WeaponIcon,
             AssetKind::SkinLevel,
         ] {
@@ -2122,6 +2133,7 @@ mod tests {
             (AssetKind::Tier, Some(128)),
             (AssetKind::CardLarge, Some(160)),
             (AssetKind::MapSplash, Some(1000)),
+            (AssetKind::MapThumb, Some(520)),
             (AssetKind::Chroma, Some(256)),
             (AssetKind::ContentTier, Some(32)),
             (AssetKind::MapList, Some(384)),

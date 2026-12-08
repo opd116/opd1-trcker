@@ -158,7 +158,7 @@
     {#if ms && last}
       <div class="card last-card">
         <div class="lm-hero">
-          <img {@attach retryImg} src={assetUrl("mapSplash", last.mapId)} alt="" />
+          <img {@attach retryImg} src={assetUrl("mapThumb", last.mapId)} alt="" />
           <div class="lm-fade"></div>
           <div class="lm-cap mono">LAST MATCH · {agoCaps(nowMs - last.startMs)}</div>
           <div class="lm-title">

@@ -244,7 +244,7 @@
               <span class="score">{r.roundsWon !== null && r.roundsLost !== null ? `${r.roundsWon}–${r.roundsLost}` : "—"}</span>
             </div>
             <div class="map">
-              {#if r.mapId}<img {@attach retryImg} class="mimg" src={assetUrl("mapSplash", r.mapId)} alt="" />{:else}<div class="mimg"></div>{/if}
+              {#if r.mapId}<img {@attach retryImg} class="mimg" src={assetUrl("mapThumb", r.mapId)} alt="" />{:else}<div class="mimg"></div>{/if}
               <div class="mtext">
                 <span class="mname" data-ellipsis>{map ?? "—"}</span>
                 <span class="when" use:tip={stamp(endMs(r), $now).exact}>{whenText(r, $now)}</span>

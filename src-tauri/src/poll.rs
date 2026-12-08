@@ -107,6 +107,12 @@ const POST_MATCH_DELAYS: [Duration; 5] = [
     Duration::from_secs(80),
 ];
 
+/// Review L7: the wait before the free-for-all match id is asked again after
+/// `failures` failed lookups in a row: 4 s, 8 s, 16 s, … at most a minute.
+fn ffa_lookup_delay(failures: u32) -> Duration {
+    Duration::from_secs(2u64.saturating_mul(1 << failures.min(5)).min(60))
+}
+
 /// R189: the status feed's error codes (`AppStatus::error_code`).
 pub(crate) const LOCKFILE_NOT_FOUND: &str = "LOCKFILE_NOT_FOUND";
 pub(crate) const CLIENT_UNREACHABLE: &str = "CLIENT_UNREACHABLE";
@@ -328,6 +334,9 @@ pub(crate) struct Poller {
     /// R189: a free-for-all's match id (the Lobby view stays, R41, so no
     /// stage change records it): its end points the recap at it.
     ffa_match_id: Option<String>,
+    /// Review L7: the free-for-all lookup failed this many times in a row;
+    /// the next try waits until then ([`ffa_lookup_delay`]).
+    ffa_lookup: Option<(Instant, u32)>,
     /// The In Game stage on now is the Range (`roster::is_range`): leaving it
     /// is no match end (no backfill, no follow-up, the recap stays).
     in_range: bool,
@@ -452,6 +461,7 @@ impl Poller {
             version_from_presence_done: false,
             match_queue: None,
             ffa_match_id: None,
+            ffa_lookup: None,
             in_range: false,
             presence_errors: 0,
             party_key: None,
@@ -763,6 +773,7 @@ impl Poller {
         self.party_key = None;
         self.match_queue = None;
         self.ffa_match_id = None;
+        self.ffa_lookup = None;
         self.in_range = false;
         // A reconnect may be another account, or another party: asked again.
         self.self_party.clear();
@@ -1000,28 +1011,28 @@ impl Poller {
         // R137: the raw presence, not the view — a free-for-all match keeps
         // the Lobby view (R41) but is still a match. Set before any stage
         // change below starts a worker.
-        let match_started = {
+        let (match_started, end_before) = {
             let mut live = lock(&self.st.live);
             let was_in_match = live.in_match;
+            let end_before = live.match_end_ms;
             live.in_match = matches!(presence.stage, Stage::Pregame | Stage::Ingame);
             if live.in_match {
                 // R150: a match is running, so no match end is on record: the
                 // one that ended before it is history.
                 live.match_end_ms = None;
             }
-            live.in_match && !was_in_match
+            (live.in_match && !was_in_match, end_before)
         };
         // R216: a new match: the profiles' `Request more information` starts
         // over (every player may have played since). A reconnect leaves the
         // last stage Closed and clears `in_match`: the first presence after
         // it is a new match unless the session was dropped in this very one
         // (review L5).
-        if match_started
+        // Review L1: decided after the stage change below, once core-game has
+        // said whether this "match" is the Range.
+        let new_match = match_started
             && (self.presence_stage == Stage::Menus
-                || (self.presence_stage == Stage::Closed && !resumed))
-        {
-            self.st.reset_more_info();
-        }
+                || (self.presence_stage == Stage::Closed && !resumed));
 
         if presence.stage == Stage::Ingame {
             self.match_queue = presence.queue_id.clone();
@@ -1045,13 +1056,28 @@ impl Poller {
         // id, for the recap at its end. One call per match, about the user
         // alone (core-game's player ref holds just the match id); nothing
         // about the other players is fetched.
-        if presence.stage == Stage::Ingame && view == Stage::Menus && self.ffa_match_id.is_none() {
+        if presence.stage == Stage::Ingame
+            && view == Stage::Menus
+            && self.ffa_match_id.is_none()
+            && self
+                .ffa_lookup
+                .is_none_or(|(next, _)| Instant::now() >= next)
+        {
             match session.coregame_player(session.self_puuid()).await {
-                Ok(r) if !r.match_id.is_empty() => self.ffa_match_id = Some(r.match_id),
+                Ok(r) if !r.match_id.is_empty() => {
+                    self.ffa_match_id = Some(r.match_id);
+                    self.ffa_lookup = None;
+                }
                 Err(RiotError::ClientGone) => return Err(Stop::Reconnect("Riot client closed")),
-                // Asked again at the next tick while the match runs.
-                _ => {}
+                // Review L7: asked again while the match runs, after a wait
+                // that doubles with each failure (not at every tick).
+                _ => {
+                    let failures = self.ffa_lookup.map_or(0, |(_, n)| n) + 1;
+                    self.ffa_lookup = Some((Instant::now() + ffa_lookup_delay(failures), failures));
+                }
             }
+        } else if presence.stage != Stage::Ingame {
+            self.ffa_lookup = None;
         }
         if presence.stage != self.presence_stage {
             if view != presence.stage {
@@ -1073,6 +1099,16 @@ impl Poller {
                 // flags; the roster itself doesn't change mid-match.
                 self.refresh_self_party(session).await?;
             }
+        }
+        // Review L1: the Range seen only through core-game (a presence without
+        // its provisioning flow or map) is no match either: the match end on
+        // record and the requests stay, as for the presence-path Range.
+        if self.in_range && presence.stage == Stage::Ingame {
+            let mut live = lock(&self.st.live);
+            live.in_match = false;
+            live.match_end_ms = end_before;
+        } else if new_match {
+            self.st.reset_more_info();
         }
         if match_ended {
             // R189: a free-for-all's end is the user's match end too: the
@@ -3431,8 +3467,18 @@ mod tests {
             due: Instant::now() + Duration::from_secs(60),
             attempt: 0,
         });
+        // Review L1: the match that ended just before keeps its names fill,
+        // and the profiles' requests are not reset by a visit to the Range.
+        lock(&h.st.live).match_end_ms = Some(1);
+        h.st.more_info_update(|r| r.request("someone", 0));
         poller.presence_tick(&h.session).await.unwrap();
         assert_eq!(lock(&h.st.live).stage, Stage::Menus, "the Lobby roster");
+        assert!(!lock(&h.st.live).in_match, "the Range is no match");
+        assert_eq!(lock(&h.st.live).match_end_ms, Some(1), "the end stays");
+        assert!(
+            h.st.more_info_snapshot().contains_key("someone"),
+            "the requests stay"
+        );
         assert_eq!(
             lock(&h.st.live).coregame_match_id,
             None,
@@ -3473,8 +3519,8 @@ mod tests {
         );
         assert_eq!(
             lock(&h.st.live).match_end_ms,
-            None,
-            "no match end on record"
+            Some(1),
+            "no new match end on record: the last match's stays"
         );
         assert!(!poller.in_range);
     }
@@ -4506,6 +4552,33 @@ mod tests {
         poller.presence_tick(&h.session).await.unwrap();
         assert_eq!(h.st.status().recap_match_id, None);
         assert!(poller.post_match.is_none());
+    }
+
+    #[tokio::test]
+    async fn a_failing_free_for_all_lookup_backs_off_instead_of_asking_every_tick() {
+        // Review L7: core-game keeps failing during a Deathmatch: the match id
+        // lookup was asked at every 2 s tick for the whole match.
+        let h = harness().await;
+        let _presence = switchable_presence(&h, "INGAME", "deathmatch").await;
+        let player = format!("/core-game/v1/players/{ME}");
+        Mock::given(method("GET"))
+            .and(path(player.clone()))
+            .respond_with(ResponseTemplate::new(500))
+            .mount(&h.server)
+            .await;
+        let mut poller = Poller::held(h.st.clone());
+        poller.stage = Stage::Menus;
+        poller.presence_stage = Stage::Ingame;
+        poller.party_key = mocked_party_key();
+        for _ in 0..5 {
+            poller.presence_tick(&h.session).await.unwrap();
+        }
+        let asked = requests(&h.server)
+            .await
+            .iter()
+            .filter(|r| r.url.path() == player)
+            .count();
+        assert_eq!(asked, 1, "one try, then a wait before the next");
     }
 
     #[tokio::test]

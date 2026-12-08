@@ -13,6 +13,7 @@
 //! - `imgproto` — the `img` URI scheme
 //! - `commands` — IPC commands
 //! - `v2` — the redesign's commands, one file per area (R189)
+//! - `single_instance` — one running copy; a later launch shows it (review H1)
 
 mod commands;
 mod details;
@@ -26,6 +27,7 @@ mod pipeline_tests;
 mod poll;
 mod rank_retry;
 mod roster;
+mod single_instance;
 mod state;
 mod store;
 mod sync;
@@ -106,6 +108,21 @@ pub fn run() {
     logbuf::init();
     log::info!("OPD1 TRCKER {} starting", env!("CARGO_PKG_VERSION"));
 
+    // Review H1: a copy is already running (in the tray after autostart, most
+    // often): it shows its window, and this launch ends before it builds
+    // anything (no second poll loop, worker, tray icon or DB writer).
+    let primary = match single_instance::claim(single_instance::EVENT_NAME) {
+        single_instance::Launch::First(primary) => primary,
+        single_instance::Launch::Second(running) => {
+            let minimized = std::env::args().any(|a| a == v2::window::MINIMIZED_ARG);
+            if single_instance::second_launch(minimized) == single_instance::SecondLaunch::ShowFirst
+            {
+                running.show_first();
+            }
+            return;
+        }
+    };
+
     tauri::Builder::default()
         // R189: saved-player toasts (`v2::window::notify_saved_player`).
         .plugin(tauri_plugin_notification::init())
@@ -167,6 +184,9 @@ pub fn run() {
             app.manage(st.clone());
             // R189: autostart plugin, tray, stored window settings, `--minimized`.
             v2::window::setup(app, &st).inspect_err(|e| startup_failed(app, e))?;
+            // Review H1: a later launch of the app shows this window.
+            let shown = app.handle().clone();
+            primary.on_show(move || v2::window::show_main(&shown));
             // R189: "Saved player in my match" — the poll loop decides when
             // (once per player per match, `savedAlert` on); the toast reads
             // the `sound` setting when it fires. A weak handle, so the hook

@@ -431,3 +431,36 @@ fn self_party_never_marked() {
     assert_eq!(marks.get("y"), Some(&likely(0)));
     assert_eq!(marks.get("z"), Some(&likely(0)));
 }
+
+#[test]
+fn a_group_keeps_its_colour_when_another_forms_above_it() {
+    // Review L2: rows [X, A, B, Y]; {A, B} first (colour 0), then {X, Y}.
+    use opd1_core::party::keep_party_colors;
+    let mut previous = HashMap::new();
+    let first: HashMap<String, PartyMark> = [("a", likely(0)), ("b", likely(0))]
+        .map(|(p, m)| (p.to_string(), m))
+        .into();
+    let kept = keep_party_colors(first, &mut previous);
+    assert_eq!(kept["a"].group, 0);
+
+    let later: HashMap<String, PartyMark> = [
+        ("x", likely(0)),
+        ("a", likely(1)),
+        ("b", likely(1)),
+        ("y", likely(0)),
+    ]
+    .map(|(p, m)| (p.to_string(), m))
+    .into();
+    let kept = keep_party_colors(later.clone(), &mut previous);
+    assert_eq!((kept["a"].group, kept["b"].group), (0, 0), "kept");
+    assert_eq!((kept["x"].group, kept["y"].group), (1, 1), "the next free");
+    // Stable from then on.
+    assert_eq!(keep_party_colors(later, &mut previous), kept);
+
+    // Nothing remembered: detection's own numbering.
+    let mut fresh = HashMap::new();
+    let plain: HashMap<String, PartyMark> = [("x", likely(0)), ("y", likely(0)), ("a", likely(1))]
+        .map(|(p, m)| (p.to_string(), m))
+        .into();
+    assert_eq!(keep_party_colors(plain.clone(), &mut fresh), plain);
+}

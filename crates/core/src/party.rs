@@ -124,3 +124,58 @@ pub fn detect_parties(
     }
     marks
 }
+
+/// Review L2: [`detect_parties`] numbers groups by their first member in
+/// roster order, so a group that forms later above an earlier one took its
+/// colour and the earlier spine changed colour on screen. This renumbers the
+/// groups of `marks` against `previous` (each player's colour the last time):
+/// a group keeps the colour its members had (the first free one among them,
+/// in roster order of the groups as numbered), and a new group takes the
+/// lowest colour no other group uses now. `previous` is replaced with the
+/// result's colours.
+pub fn keep_party_colors(
+    marks: HashMap<String, PartyMark>,
+    previous: &mut HashMap<String, u8>,
+) -> HashMap<String, PartyMark> {
+    let mut groups: Vec<(u8, Vec<String>)> = Vec::new();
+    for (puuid, mark) in &marks {
+        match groups.iter_mut().find(|(g, _)| *g == mark.group) {
+            Some((_, members)) => members.push(puuid.clone()),
+            None => groups.push((mark.group, vec![puuid.clone()])),
+        }
+    }
+    groups.sort_by_key(|(g, _)| *g);
+    for (_, members) in &mut groups {
+        members.sort();
+    }
+    let mut assigned: HashMap<u8, u8> = HashMap::new();
+    let mut used: Vec<u8> = Vec::new();
+    // Groups whose members had a colour keep it (the first such group wins).
+    for (g, members) in &groups {
+        let kept = members
+            .iter()
+            .filter_map(|p| previous.get(p).copied())
+            .find(|c| !used.contains(c));
+        if let Some(c) = kept {
+            assigned.insert(*g, c);
+            used.push(c);
+        }
+    }
+    for (g, _) in &groups {
+        if assigned.contains_key(g) {
+            continue;
+        }
+        let c = (0..=u8::MAX).find(|c| !used.contains(c)).unwrap_or(u8::MAX);
+        assigned.insert(*g, c);
+        used.push(c);
+    }
+    let out: HashMap<String, PartyMark> = marks
+        .into_iter()
+        .map(|(p, m)| {
+            let group = assigned.get(&m.group).copied().unwrap_or(m.group);
+            (p, PartyMark { group, ..m })
+        })
+        .collect();
+    *previous = out.iter().map(|(p, m)| (p.clone(), m.group)).collect();
+    out
+}

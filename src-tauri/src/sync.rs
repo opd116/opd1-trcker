@@ -68,7 +68,7 @@ use serde::{Deserialize, Serialize};
 use tokio::task::JoinSet;
 
 use opd1_core::db::repo::{CompUpdateRow, HistoryEntry, MmrSnapshot, NameAsk};
-use opd1_core::presence::{decode_presence, Stage};
+use opd1_core::presence::surely_between_matches;
 use opd1_riot::endpoints::{MatchDetailsResponse, MatchHistoryResponse};
 use opd1_riot::to_core::{comp_update_rows_from_response, match_from_details};
 use opd1_riot::{RiotError, RiotSession, VisiblePuuid};
@@ -191,6 +191,7 @@ pub fn counts_toward_skip(e: &RiotError) -> bool {
         | RiotError::AuthFailed(_)
         | RiotError::RateLimited
         | RiotError::Held(_)
+        | RiotError::NotSent
         | RiotError::Http(_) => false,
     }
 }
@@ -499,12 +500,16 @@ pub async fn store_details(
 /// Details sync and the worker's sync of the same player, the backfill,
 /// Match Details) is not downloaded again: this call waits for that
 /// download instead, so it still returns with the rows stored.
+///
+/// The Match Details scoreboard's fetch: the user opened this match, so an id
+/// that answered 404 lately is asked again (review M4: only the background
+/// syncs skip it; right after a match Riot may not have published it yet).
 pub async fn fetch_missing_details(
     st: &Arc<AppState>,
     session: &Arc<RiotSession>,
     ids: Vec<String>,
 ) -> Result<(), Gone> {
-    fetch_missing_details_full(st, session, ids)
+    fetch_missing_details_with(st, session, ids, false, false)
         .await
         .map(|_| ())
 }
@@ -552,7 +557,7 @@ pub async fn fetch_missing_details_full(
     session: &Arc<RiotSession>,
     ids: Vec<String>,
 ) -> Result<DetailsFetch, Gone> {
-    fetch_missing_details_asking(st, session, ids, false).await
+    fetch_missing_details_with(st, session, ids, false, true).await
 }
 
 /// [`fetch_missing_details_full`]; with `ask_names` (R167: a roster player's
@@ -565,13 +570,29 @@ async fn fetch_missing_details_asking(
     ids: Vec<String>,
     ask_names: bool,
 ) -> Result<DetailsFetch, Gone> {
+    fetch_missing_details_with(st, session, ids, ask_names, true).await
+}
+
+/// [`fetch_missing_details_asking`]; `skip_404` leaves out the ids that
+/// answered 404 less than [`crate::state::DETAILS_404_PAUSE`] ago (review M4).
+async fn fetch_missing_details_with(
+    st: &Arc<AppState>,
+    session: &Arc<RiotSession>,
+    ids: Vec<String>,
+    ask_names: bool,
+    skip_404: bool,
+) -> Result<DetailsFetch, Gone> {
     let ids = dedupe(ids);
     if ids.is_empty() {
         return Ok(DetailsFetch::default());
     }
-    let Some(missing) = st.db(move |repo| repo.new_match_ids(&ids)).await else {
+    let Some(mut missing) = st.db(move |repo| repo.new_match_ids(&ids)).await else {
         return Ok(DetailsFetch::default());
     };
+    // Review M4: Riot just said it no longer has these (404, terminal).
+    if skip_404 {
+        missing.retain(|id| !st.details_404_recent(id));
+    }
     if missing.is_empty() {
         return Ok(DetailsFetch::default());
     }
@@ -867,9 +888,10 @@ pub enum DetailsSync {
     /// (`RiotError::Held`, nothing sent); this much of the hold is left. The
     /// data is not there yet: run again when the hold ends.
     Held(Duration),
-    /// The competitive-updates call failed for real (logged), or a
-    /// match-details download did ([`DetailsFetch::incomplete`]): the page is
-    /// short of data and the claim goes back.
+    /// The competitive-updates call failed for real (logged), a
+    /// match-details download did ([`DetailsFetch::incomplete`]), or a
+    /// needed rank refresh did (review L3): the page is short of data and the
+    /// claim goes back.
     Failed,
 }
 
@@ -930,9 +952,12 @@ pub async fn sync_details(
                         }
                         // R160: the sync runs again after the hold.
                         RankCall::Held(left) => hold(left),
-                        // The stored snapshot keeps showing; the page's own
-                        // matches are what this sync is for.
-                        RankCall::Failed => {}
+                        // Review L3: the rank was needed (a newer match) and
+                        // not refreshed: the stored snapshot keeps showing,
+                        // but the sync is short of data, so it gives its
+                        // claim back (`Request more information` shows
+                        // `Try again` after its backoff).
+                        RankCall::Failed => failed = true,
                     }
                 }
             }
@@ -2123,31 +2148,24 @@ pub async fn fill_names_step(st: &Arc<AppState>, session: &RiotSession) -> Resul
         return Ok(());
     }
 
-    // R165 finding 9 (second half): the model only learns of Agent Select at
-    // the poll loop's next presence tick, up to 2 s after Riot changed it, and
-    // those players may be hidden there (a party member hidden in the Lobby is
-    // asked on purpose, R153). One local read, only now that a request is
-    // about to go out: when the user's own presence already says a match
-    // began, nothing is sent and the asks stay (`held` puts them back, nobody
-    // marked), and the fill stands down until the poll loop has seen the stage.
-    // A read that fails changes nothing: names are not held up by a local
-    // hiccup.
-    if matches!(
-        own_stage_now(session).await,
-        Some(Stage::Pregame | Stage::Ingame)
-    ) {
-        log::debug!("names fill not sent: the presence says a match has started");
-        lock(&st.live).stand_down_fill(FILL_RACE_STAND_DOWN);
-        return Ok(());
-    }
-
-    // The call can wait (a hold, a 429's resend) after the checks above. A
-    // free-for-all match that begins meanwhile changes no view (R41), so no
-    // stage change aborts this worker: the call itself gives up as soon as
-    // the poll loop sees a match, before anything more is sent (`held` puts
-    // the asks back).
+    // R165 finding 9 (second half), review 2026-12 H2: the model only learns
+    // of Agent Select at the poll loop's next presence tick, up to 2 s after
+    // Riot changed it (later when the loop itself waits on a hold), and those
+    // players may be hidden there (a party member hidden in the Lobby is
+    // asked on purpose, R153). So right before every send of this call (the
+    // first, a 429's resend and the 5xx retry, each after any wait for a hold
+    // or a rate token), one local read of the user's own presence must prove
+    // that no match runs: the menus or the Range. Agent Select, a match, a
+    // loop state this app does not know and a failed read all send nothing;
+    // the asks stay (`held` puts them back, nobody marked) and the fill
+    // stands down until the poll loop has seen the stage.
+    //
+    // A free-for-all that begins while the call waits changes no view (R41),
+    // so no stage change aborts this worker: the call also gives up as soon
+    // as the poll loop sees a match.
+    let may_send = || own_presence_between_matches(session);
     let names = tokio::select! {
-        r = session.names(&visible) => r,
+        r = session.names_gated(&visible, &may_send) => r,
         () = until_in_match(st) => {
             log::debug!("names fill dropped: a match began while it waited");
             return Ok(());
@@ -2157,6 +2175,11 @@ pub async fn fill_names_step(st: &Arc<AppState>, session: &RiotSession) -> Resul
         Ok(entries) => entries,
         // Nothing was answered: `held` keeps the asks for the next connection.
         Err(RiotError::ClientGone) => return Err(Gone),
+        Err(RiotError::NotSent) => {
+            log::debug!("names fill not sent: the presence does not say the menus");
+            lock(&st.live).stand_down_fill(FILL_RACE_STAND_DOWN);
+            return Ok(());
+        }
         // R160: not sent because of a hold: the asks go back to the queue
         // (`held` does it) and wait for the hold to end.
         Err(RiotError::Held(left)) => {
@@ -2216,12 +2239,15 @@ pub async fn fill_names_step(st: &Arc<AppState>, session: &RiotSession) -> Resul
 /// presence was only a blip and the asks go out.
 const FILL_RACE_STAND_DOWN: Duration = Duration::from_secs(3);
 
-/// The user's own stage from one local presence read; `None` when the read
-/// fails or VALORANT shows no presence.
-async fn own_stage_now(session: &RiotSession) -> Option<Stage> {
-    let presences = session.presences().await.ok()?;
-    let private = own_valorant_private(&presences, session.self_puuid())?;
-    decode_presence(&private).map(|p| p.stage)
+/// Review 2026-12 H2: one local presence read proves that no match runs (the
+/// menus or the Range, [`surely_between_matches`]). A failed read, no
+/// VALORANT presence and an unknown loop state are no proof.
+async fn own_presence_between_matches(session: &RiotSession) -> bool {
+    let Ok(presences) = session.presences().await else {
+        return false;
+    };
+    own_valorant_private(&presences, session.self_puuid())
+        .is_some_and(|private| surely_between_matches(&private))
 }
 
 /// The asks a names-fill step has taken off the queue and had no answer for

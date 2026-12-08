@@ -4,6 +4,19 @@
 
 Read `AGENTS.md`, `CLAUDE.md`, then the relevant user requirements and decisions. No agent plugin, external design folder or special handoff command is required.
 
+## Review fixes, Rust backend - 2026-12-08
+
+- **User request:** Step 2 of the 2026-12-08 run plan: fix the findings of `docs/review-2026-12.md` (PR 21) whose code is in `src-tauri/` and `crates/`, test first. Branch `claude/project-thread-i4t2lh`; the UI thread (PR 22) took L8 and L13.
+- **Fixed (each with a test that failed before):**
+  - **H1** one running copy: `src-tauri/src/single_instance.rs`, a named Windows event (`Local\OPD1-TRCKER-show-window`) through `windows-sys` 0.61 (already in the lock through tokio/mio; feature flags only, no new crate). A later launch shows and focuses the tray window and exits before building anything; a `--minimized` (Run key) launch exits quietly. Its real test (`a_second_claim_finds_the_first…`) is `cfg(windows)`: it runs in the installer job's Windows tests.
+  - **H2** names fill: `RiotSession::names_gated` runs the caller's check right before every send (first, 429 resend, 5xx retry, after any hold/token wait; `RiotError::NotSent`). The fill's check is `presence::surely_between_matches` (MENUS or the Range only). **Changed on purpose:** a failed presence read or an unknown loop state now sends nothing (it used to send); the asks stay and the fill stands down 3 s. The pipeline harness now serves a default MENUS presence (lowest priority).
+  - **M1** the post-match follow-up never runs while the stage is Closed; the "VALORANT not running" verdict and an account switch end it. **M2/L5** `poll.rs` `DroppedMatch`: a drop in a match is remembered; the first presence after the reconnect decides (same match goes on; menus = that match ended: recap, follow-up, names fill, backfill; a match after a drop between matches resets R216).
+  - **M3** the follow-up re-syncs only the user until the match lands, then the party once (plus one landing-only check after the fifth re-sync). **M4** a match-details 404 is skipped by background syncs for 10 min (`DETAILS_404_PAUSE`); an opened scoreboard still asks. **M5** a request that ends with its drawer closed builds the page from the DB once and queues its names.
+  - **L1** a Range seen only through core-game keeps `in_match` false, the last match end and the R216 states. **L2** party colours kept per match (`party::keep_party_colors`, `LiveModel::party_colors`). **L3** a needed rank refresh that fails makes the sync `Failed`. **L4** a request waits (≤30 s) while the live worker still has cards to sync. **L6** an open drawer is not rebuilt for an unchanged roster. **L7** the Deathmatch match-id lookup backs off 4 s → 60 s. **L9** `open_db` sets its 5 s busy timeout itself (`db::BUSY_TIMEOUT`). **L12** comments no longer promise a `PRAGMA optimize`.
+- **Not done:** L1's Deathmatch sub-case (Range with `deathmatch` selected and a presence without the Range fields: needs one extra core-game call per Deathmatch; rare, real presences carry the fields). L10 (a native startup error message: UI, suggestion S2). L11 (per-tick presence decode, lockfile read per call, raw-capture memory: small, a refactor; suggestion).
+- **Verification (local, Linux):** cargo fmt / clippy `-D warnings` / test workspace green (opd1-trcker lib 680). Rules review: two follow-ups (M3 last attempt, M4 scoreboard), both fixed with tests.
+- **Next:** CI on the exact head and the Windows test run (H1's test); the combined installer of Step 3; the user's Windows check: opening the app again while it sits in the tray shows the same window (no second tray icon), recap after a client restart at match end, party colours steady.
+
 ## Security update (R220) - 2026-12-08
 
 - **User request:** Thread A of the 2026-12-08 run plan: patch the Rust crates the 2026-12-04 Audit flagged; self-merge authorized for this PR alone once checks, CI, a clean Audit and the rules review hold.

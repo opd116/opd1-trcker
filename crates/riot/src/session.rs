@@ -9,6 +9,7 @@
 //! [`RiotSession::raw_captures`].
 
 use std::fmt;
+use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -140,6 +141,11 @@ pub enum RiotError {
     /// redacted, on one line, every full puuid shortened, at most
     /// [`LOG_EXCERPT_CHARS`] characters; empty when the body was.
     Status(u16, String),
+    /// Review 2026-12 H2: the caller's own last check, run right before each
+    /// send of a call (after any wait), said no: nothing was sent. The names
+    /// fill's check is the user's own presence (R150: no name is asked once a
+    /// match has begun).
+    NotSent,
     /// The response body wasn't the JSON shape the caller expected. The text
     /// is serde's message, made log-safe like a [`Status`](Self::Status)
     /// excerpt (a message can quote a fragment of the body).
@@ -158,6 +164,7 @@ impl fmt::Display for RiotError {
                 "not sent: requests are on hold for {}s more (Riot rate limit)",
                 left.as_secs_f64().ceil() as u64
             ),
+            RiotError::NotSent => write!(f, "not sent: the check before the send said no"),
             RiotError::Http(msg) => write!(f, "HTTP error talking to Riot: {msg}"),
             RiotError::Status(code, body) if body.is_empty() => {
                 write!(f, "unexpected HTTP status {code} from Riot")
@@ -684,12 +691,17 @@ impl RiotSession {
     /// keeping it crate-private closes off a way to bypass
     /// [`VisiblePuuid`](crate::endpoints::VisiblePuuid) (ruling R16) by
     /// PUTing straight to `/name-service/v2/players` with raw strings.
-    pub(crate) async fn pd_put<T: DeserializeOwned>(
+    pub(crate) async fn pd_put<T: DeserializeOwned, G, Fut>(
         &self,
         path: &str,
         body: &Value,
-    ) -> Result<T, RiotError> {
-        self.remote(RemoteKind::Pd, Method::PUT, path, Some(body))
+        may_send: &G,
+    ) -> Result<T, RiotError>
+    where
+        G: Fn() -> Fut,
+        Fut: Future<Output = bool>,
+    {
+        self.remote_gated(RemoteKind::Pd, Method::PUT, path, Some(body), may_send)
             .await
     }
 
@@ -856,6 +868,26 @@ impl RiotSession {
         path: &str,
         body: Option<&Value>,
     ) -> Result<T, RiotError> {
+        self.remote_gated(kind, method, path, body, &|| std::future::ready(true))
+            .await
+    }
+
+    /// [`remote`](Self::remote) with the caller's own last check: `may_send`
+    /// runs right before every send (the first and each resend, after every
+    /// wait for a hold or a rate token); `false` ends the call with
+    /// [`RiotError::NotSent`], nothing sent (review 2026-12 H2).
+    async fn remote_gated<T: DeserializeOwned, G, Fut>(
+        &self,
+        kind: RemoteKind,
+        method: Method,
+        path: &str,
+        body: Option<&Value>,
+        may_send: &G,
+    ) -> Result<T, RiotError>
+    where
+        G: Fn() -> Fut,
+        Fut: Future<Output = bool>,
+    {
         self.check_alive()?;
         self.refresh_if_stale().await?;
         let is_mmr = matches!(kind, RemoteKind::Pd) && path.starts_with("/mmr/");
@@ -881,6 +913,9 @@ impl RiotSession {
             // send, so a retired session never puts a request on the wire
             // (the start-of-call check alone is not enough across a wait).
             self.check_alive()?;
+            if !may_send().await {
+                return Err(RiotError::NotSent);
+            }
 
             // A response already in flight when the client retires is still
             // this session's fetched data (the backfill stores what it got

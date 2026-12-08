@@ -115,8 +115,9 @@ fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window(MAIN_WINDOW)
 }
 
-/// Shows, restores and focuses the main window (tray click, tray "Show").
-fn show_main(app: &AppHandle) {
+/// Shows, restores and focuses the main window (tray click, tray "Show", a
+/// later launch of the app: `single_instance`).
+pub(crate) fn show_main(app: &AppHandle) {
     if let Some(w) = main_window(app) {
         let _ = w.unminimize();
         let _ = w.show();

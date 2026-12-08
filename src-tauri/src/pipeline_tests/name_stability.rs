@@ -200,11 +200,25 @@ async fn wait_for_named_but_stale(h: &Harness) {
     })
     .await;
     assert_eq!(shown_name(&h.st.live_state()), want_name());
-    let stored =
-        h.st.db(|repo| crate::store::load_player(repo.conn(), OTHER))
-            .await
-            .flatten()
-            .and_then(|row| row.name());
+    // `names_step` writes the row right after it learns the name, and a
+    // publish from elsewhere (the loadouts answer, say) can show the name
+    // before that write lands on a loaded machine: wait for the row too.
+    let stored = tokio::time::timeout(Duration::from_secs(30), async {
+        loop {
+            let row =
+                h.st.db(|repo| crate::store::load_player(repo.conn(), OTHER))
+                    .await
+                    .flatten()
+                    .and_then(|row| row.name());
+            if row.is_some() {
+                return row;
+            }
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    })
+    .await
+    .ok()
+    .flatten();
     assert_eq!(stored, want_name(), "the DB stores the resolved name");
     {
         let live = lock(&h.st.live);

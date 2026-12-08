@@ -244,3 +244,68 @@ async fn a_request_that_waited_for_a_sync_which_got_the_data_asks_nothing() {
     wait_until("done", || state_of(&h, OTHER) == Some(MoreInfoState::Done)).await;
     assert_eq!(count(&h.server, "GET", &comp_of(OTHER)).await, 0);
 }
+
+#[tokio::test]
+async fn a_request_that_ends_after_the_drawer_closed_still_asks_the_names_it_uncovered() {
+    // Review M5: the request's sync stores the player's matches; the names
+    // the page would now lack are asked whether or not the drawer is still
+    // open (a Live reopen afterwards is `Done`, syncs nothing and queues
+    // nothing).
+    let h = harness().await;
+    h.st.set_session(Some(h.session.clone()));
+    comp_answers(&h, OTHER).await;
+    crate::commands::player_details_with(&h.st, OTHER, false)
+        .await
+        .unwrap();
+    h.st.close_details(Some(OTHER));
+    assert!(h.st.open_details_of(OTHER).is_none(), "closed");
+
+    crate::more_info::request(&h.st, OTHER);
+    wait_until("the request is done", || {
+        state_of(&h, OTHER) == Some(MoreInfoState::Done)
+    })
+    .await;
+    assert!(name_queued(&h, OTHER), "the unnamed hero is asked");
+}
+
+#[tokio::test]
+async fn a_request_whose_rank_refresh_fails_ends_failed_not_done() {
+    // Review L3: the competitive updates show a newer match, so the rank is
+    // refreshed; Riot answers that call with 500 (the harness's default for
+    // OTHER). The button must come back (`Try again` after the backoff), not
+    // vanish with an old rank.
+    let h = harness().await;
+    h.st.set_session(Some(h.session.clone()));
+    let mut rows = comp_updates(&[("m-new", 9_000, 20)]);
+    rows["Subject"] = json!(OTHER);
+    Mock::given(method("GET"))
+        .and(path(comp_of(OTHER)))
+        .respond_with(ResponseTemplate::new(200).set_body_json(rows))
+        .with_priority(1)
+        .mount(&h.server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/match-details/v1/matches/m-new"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(details(
+            "m-new",
+            "competitive",
+            9_000,
+        )))
+        .with_priority(1)
+        .mount(&h.server)
+        .await;
+
+    crate::more_info::request(&h.st, OTHER);
+    wait_until("the request ends", || {
+        matches!(
+            state_of(&h, OTHER),
+            Some(MoreInfoState::Done | MoreInfoState::Failed)
+        )
+    })
+    .await;
+    assert_eq!(
+        count(&h.server, "GET", &format!("/mmr/v1/players/{OTHER}")).await,
+        1
+    );
+    assert_eq!(state_of(&h, OTHER), Some(MoreInfoState::Failed));
+}

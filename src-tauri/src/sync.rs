@@ -870,9 +870,10 @@ pub enum DetailsSync {
     /// (`RiotError::Held`, nothing sent); this much of the hold is left. The
     /// data is not there yet: run again when the hold ends.
     Held(Duration),
-    /// The competitive-updates call failed for real (logged), or a
-    /// match-details download did ([`DetailsFetch::incomplete`]): the page is
-    /// short of data and the claim goes back.
+    /// The competitive-updates call failed for real (logged), a
+    /// match-details download did ([`DetailsFetch::incomplete`]), or a
+    /// needed rank refresh did (review L3): the page is short of data and the
+    /// claim goes back.
     Failed,
 }
 
@@ -933,9 +934,12 @@ pub async fn sync_details(
                         }
                         // R160: the sync runs again after the hold.
                         RankCall::Held(left) => hold(left),
-                        // The stored snapshot keeps showing; the page's own
-                        // matches are what this sync is for.
-                        RankCall::Failed => {}
+                        // Review L3: the rank was needed (a newer match) and
+                        // not refreshed: the stored snapshot keeps showing,
+                        // but the sync is short of data, so it gives its
+                        // claim back (`Request more information` shows
+                        // `Try again` after its backoff).
+                        RankCall::Failed => failed = true,
                     }
                 }
             }

@@ -77,7 +77,7 @@ async fn the_shells_reads_stay_fast_on_a_heavy_users_database() {
 
     // --- the plans, with statistics -------------------------------------
     // The plans pinned below on the schema alone are still the plans once
-    // `ANALYZE` has run (a full `ANALYZE`, standing in for the statistics the app's `PRAGMA optimize` will write).
+    // `ANALYZE` has run (a full `ANALYZE`: the app runs none today, so this checks that statistics, if it ever writes them, change no plan).
     let changed = scale::plans_with_statistics(
         repo.conn(),
         &[

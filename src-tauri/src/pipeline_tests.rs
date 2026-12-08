@@ -35,7 +35,7 @@ use crate::sync::{fetch_self_name, run_worker, sync_player};
 
 pub(crate) const ME: &str = "aaaaaaaa-0000-0000-0000-000000000001";
 const HIDDEN: &str = "bbbbbbbb-0000-0000-0000-000000000002";
-const OTHER: &str = "cccccccc-0000-0000-0000-000000000003";
+pub(crate) const OTHER: &str = "cccccccc-0000-0000-0000-000000000003";
 /// Incognito, and never in a match with ME: their name is only in the DB
 /// from someone else's match (a known name from another match, R145).
 const STRANGER: &str = "dddddddd-0000-0000-0000-000000000004";
@@ -111,7 +111,7 @@ fn comp_updates(matches: &[(&str, i64, i64)]) -> Value {
     })
 }
 
-fn details(match_id: &str, queue: &str, start: i64) -> Value {
+pub(crate) fn details(match_id: &str, queue: &str, start: i64) -> Value {
     json!({
         "matchInfo": {
             "matchId": match_id, "mapId": "/Game/Maps/Ascent/Ascent",
@@ -220,6 +220,22 @@ async fn mock_riot(server: &MockServer) {
                "name": "", "pid": "", "puuid": ME, "region": "eu", "resource": "", "state": "connected"}),
     )
     .await;
+    // The user's own presence says the menus unless a test mounts its own
+    // (any priority above this one wins): the names fill sends only on that
+    // proof (review 2026-12 H2).
+    {
+        use base64::engine::general_purpose::STANDARD as BASE64;
+        use base64::Engine as _;
+        let private = BASE64.encode(json!({"sessionLoopState": "MENUS"}).to_string());
+        Mock::given(method("GET"))
+            .and(path("/chat/v4/presences"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "presences": [{"puuid": ME, "product": "valorant", "private": private}]
+            })))
+            .with_priority(200)
+            .mount(server)
+            .await;
+    }
     // …name-service only ever answers for other visible players.
     Mock::given(method("PUT"))
         .and(path("/name-service/v2/players"))

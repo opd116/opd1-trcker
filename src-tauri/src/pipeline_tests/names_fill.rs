@@ -1021,9 +1021,11 @@ async fn a_fill_goes_out_when_the_presence_says_menus() {
 }
 
 #[tokio::test]
-async fn a_failed_presence_read_does_not_hold_the_names_up() {
-    // The local client answers 500 (or nothing usable): today's behaviour,
-    // the request is sent.
+async fn a_failed_presence_read_sends_nothing_and_keeps_the_asks() {
+    // Review 2026-12 H2: the presence is the only proof that no match has
+    // begun, and a failed read proves nothing, so nothing is sent (R150 is a
+    // hard rule). The asks stay queued and the fill stands down for a moment;
+    // a client that keeps failing is dropped by the poll loop anyway.
     let h = harness().await;
     let t1 = pid(1);
     mount_name_service(&h.server, &[(t1.clone(), "Real", "ONE")]).await;
@@ -1040,8 +1042,102 @@ async fn a_failed_presence_read_does_not_hold_the_names_up() {
     fill_names_step(&h.st, &h.session).await.unwrap();
 
     assert_eq!(presence_reads(&h).await, before + 1);
-    assert_eq!(puts(&h.server).await, vec![vec![t1.clone()]]);
-    assert_eq!(seen(&h.st, t1).await, Some(("Real".into(), "ONE".into())));
+    assert!(puts(&h.server).await.is_empty(), "nothing sent");
+    assert_eq!(queue_of(&h), vec![(t1.clone(), Some(5))], "still queued");
+    assert_eq!(marker(&h.st, t1).await, None, "not marked");
+    assert!(!lock(&h.st.live).fill_ready(), "the fill stands down");
+}
+
+#[tokio::test]
+async fn an_unknown_loop_state_sends_nothing() {
+    // H2: a `sessionLoopState` this app does not know (or none) decodes as the
+    // menus for the view, but it is no proof that no match runs.
+    for state in ["", "SOMETHING_NEW"] {
+        let h = harness().await;
+        let t1 = pid(1);
+        mount_name_service(&h.server, &[(t1.clone(), "Real", "ONE")]).await;
+        mount_presence(&h, state, None, 1).await;
+        lobby(&h);
+        lock(&h.st.live).queue_name_fill([ask(&t1, Some(5))]);
+
+        fill_names_step(&h.st, &h.session).await.unwrap();
+
+        assert!(puts(&h.server).await.is_empty(), "{state:?}: nothing sent");
+        assert_eq!(queue_of(&h), vec![(t1.clone(), Some(5))], "{state:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_resend_after_a_429_checks_the_presence_again_and_sends_nothing_in_agent_select() {
+    // H2: the presence said the menus and the PUT went out, Riot answered 429
+    // and the call waits to send it again. Agent Select begins meanwhile, the
+    // poll loop has not ticked yet (the model still says no match): the
+    // resend checks the user's presence first and is not sent.
+    let h = harness().await;
+    let t1 = pid(1);
+    Mock::given(method("PUT"))
+        .and(path("/name-service/v2/players"))
+        .respond_with(ResponseTemplate::new(429).insert_header("Retry-After", "1"))
+        .up_to_n_times(1)
+        .with_priority(1)
+        .mount(&h.server)
+        .await;
+    mount_name_service(&h.server, &[(t1.clone(), "Real", "ONE")]).await;
+    mount_presence(&h, "MENUS", Some(1), 1).await;
+    mount_presence(&h, "PREGAME", None, 2).await;
+    lobby(&h);
+    lock(&h.st.live).queue_name_fill([ask(&t1, Some(5))]);
+    let before = presence_reads(&h).await;
+
+    tokio::time::timeout(Duration::from_secs(10), fill_names_step(&h.st, &h.session))
+        .await
+        .expect("the step ends")
+        .unwrap();
+
+    assert_eq!(
+        puts(&h.server).await.len(),
+        1,
+        "only the first PUT went out"
+    );
+    assert_eq!(
+        presence_reads(&h).await,
+        before + 2,
+        "read before each send"
+    );
+    assert_eq!(queue_of(&h), vec![(t1.clone(), Some(5))], "asks kept");
+    assert_eq!(marker(&h.st, t1).await, None, "not marked");
+    assert!(!lock(&h.st.live).fill_ready(), "the fill stands down");
+}
+
+#[tokio::test]
+async fn a_call_waiting_out_a_hold_checks_the_presence_when_the_hold_ends() {
+    // H2: the `other` family is on hold (a 429 elsewhere): the names call
+    // waits it out (under 10 s) before its first send. The presence said the
+    // menus when the step began; Agent Select begins during the wait, before
+    // the poll loop ticks: nothing is sent.
+    let h = harness().await;
+    let t1 = pid(1);
+    mount_name_service(&h.server, &[(t1.clone(), "Real", "ONE")]).await;
+    mount_presence(&h, "MENUS", None, 3).await;
+    lobby(&h);
+    h.session
+        .seed_holds(None, Some(Duration::from_millis(1_500)));
+    lock(&h.st.live).queue_name_fill([ask(&t1, Some(5))]);
+
+    let step = tokio::spawn({
+        let (st, session) = (h.st.clone(), h.session.clone());
+        async move { fill_names_step(&st, &session).await }
+    });
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    mount_presence(&h, "PREGAME", None, 1).await;
+    tokio::time::timeout(Duration::from_secs(10), step)
+        .await
+        .expect("the step ends")
+        .unwrap()
+        .unwrap();
+
+    assert!(puts(&h.server).await.is_empty(), "nothing sent");
+    assert_eq!(queue_of(&h), vec![(t1.clone(), Some(5))], "asks kept");
 }
 
 #[tokio::test]

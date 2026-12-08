@@ -66,6 +66,11 @@ auto-launch = "0.6"
 # entry the user switched off in Task Manager is not re-enabled. Already in
 # the tree via `auto-launch` (same 0.6.1 in Cargo.lock): no new crate.
 windows-registry = "0.6"
+# Review 2026-12 H1: one running copy (`single_instance`): a named event
+# (`CreateEventW`, `SetEvent`, `WaitForSingleObject`). Already in the tree
+# through tokio and mio (same 0.61.2 in Cargo.lock): no new crate, only
+# feature flags.
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Threading"] }
 
 [dev-dependencies]
 # `test-support`: `RiotSession::with_global_rate` for the pipeline tests (a

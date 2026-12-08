@@ -293,6 +293,13 @@ pub(crate) async fn sync_and_refresh(
     // `Repo::names_to_ask`).
     if let Some(page) = st.open_details_of(puuid) {
         st.queue_name_fill(details_asks(&page));
+    } else if ended == DetailsSync::Done {
+        // Review M5: the page was closed (or another player's opened) before
+        // the sync ended: built once from the DB for its names, because a Live
+        // reopen of a `Done` request syncs nothing and queues nothing.
+        if let Ok(page) = crate::details::build(st, puuid).await {
+            st.queue_name_fill(details_asks(&page));
+        }
     }
     Ok(ended)
 }

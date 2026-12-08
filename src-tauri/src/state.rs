@@ -1702,7 +1702,7 @@ impl LiveModel {
         self.worker_id = None;
     }
 
-    #[cfg(test)]
+    /// The live sync worker holds its claim (review L4: a request waits).
     pub fn worker_running(&self) -> bool {
         self.worker_id.is_some()
     }

@@ -78,7 +78,10 @@
           {:else if router.screen === "settings"}
             <section class="settings-placeholder" aria-label="Settings"><h1>Settings</h1></section>
           {:else}
-            {#await pages[router.screen as keyof typeof pages]() then page}
+            {#await pages[router.screen as keyof typeof pages]()}
+              <!-- The page's code is on its way (a moment, once): busy, like a page waiting for its data. -->
+              <div class="blank" aria-busy="true"></div>
+            {:then page}
               <page.default />
             {:catch err}
               <div class="blank" {@attach () => reportError("page:load", err)}></div>
@@ -95,7 +98,9 @@
         <!-- The drawer covers <main> only (the design's `position:absolute; inset:0` inside main). A crashed drawer takes
              no room from the page under it, and tries again on the next live update or when another player opens. -->
         <svelte:boundary onerror={(err) => reportError("profile", err)}>
-          {#await drawer() then { default: ProfileDrawer }}
+          {#await drawer()}
+            <div class="gone" aria-busy="true"></div>
+          {:then { default: ProfileDrawer }}
             <ProfileDrawer puuid={router.profile} />
           {:catch err}
             <div class="gone" {@attach () => reportError("profile:load", err)}></div>

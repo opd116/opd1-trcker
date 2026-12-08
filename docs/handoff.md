@@ -4,7 +4,16 @@
 
 Read `AGENTS.md`, `CLAUDE.md`, then the relevant user requirements and decisions. No agent plugin, external design folder or special handoff command is required.
 
-## Merge and Claude project - 2026-12-08 (current state)
+## Security update (R220) - 2026-12-08
+
+- **User request:** Thread A of the 2026-12-08 run plan: patch the Rust crates the 2026-12-04 Audit flagged; self-merge authorized for this PR alone once checks, CI, a clean Audit and the rules review hold.
+- **Done (branch `claude/project-thread-dmipx6`):** rusqlite 0.41.1 (libsqlite3-sys 0.39.1, SQLite 3.54.1), cookie 0.18.3, url 2.5.9 (form_urlencoded 1.2.3 with it), rustix 1.1.6, tokio 1.54.1, and serde_json 1.0.157 (three advisories published after 2026-12-04, found by the Audit dispatched on the branch). No code change was needed. `cargo update -p` also re-pointed a few existing edges to versions already in the lockfile (windows-sys 0.52/0.59 for dirs-sys, errno, winapi-util and others; syn 2 for cssparser-macros): no new crate, allowed by those crates' own ranges, built by the Windows installer job.
+- **Proof the DB survives:** `crates/core/tests/db_upgrade.rs` with `tests/fixtures/db_v1_old_sqlite.db` and `db_v4_old_sqlite.db`, written by the previous lockfile's SQLite 3.53.2 (the ignored `write_old_db_fixtures` test made them on `origin/main`; synthetic data). `.gitattributes` marks `*.db` binary.
+- **Verification (local, Linux):** cargo fmt/clippy `-D warnings`/test workspace green; svelte-check 0/0; Vitest 713 passed; UI build 165.9 KB JS (no UI change). Rules review: no findings.
+- **Known:** the Audit still lists "unmaintained" warnings (chrono, proc-macro-error, zbus_names, zvariant*) and unsound/yanked warnings with no compatible fix (glib 0.18 via the Linux GTK stack); they do not fail the run.
+- **Next:** the run plan's Step 2 fix threads start from the updated main.
+
+## Merge and Claude project - 2026-12-08
 
 - **User request:** merge the work, clean up, and prepare the claude.ai project (goal, instructions, agents, workflow) since they don't code.
 - **Done:** PR #19 (`claude/upbeat-clarke-q9k2dk`, Compact + R218 + R219 + R216 + round 2) is merged into `main` with a merge commit after this commit's CI; merged branches are deleted. Project helpers added: `.claude/skills/ship/SKILL.md`, `.claude/skills/deep-review/` (`SKILL.md` + `review.js`, the Workflow script: four reviewers on the diff, then one skeptic per finding; dry-run with stub agents), `.claude/agents/rules-reviewer.md`. The project's goal and instructions to paste are in `docs/claude-project.md`; its environment is the existing `opd1-trcker` cloud environment (setup script already installs the Linux build packages and dependencies).

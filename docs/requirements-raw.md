@@ -386,3 +386,8 @@ User rejected the new colors and party treatment. Return to the old black/gray p
 - (2026-12-08، قرار المستخدم) PR #19 ينضم لـ main، والفروع اللي انضمت تنحذف.
 - (2026-12-08، قرار Claude بتفويض المستخدم) المشروع ينتقل لـ Claude project على claude.ai: نصوص الإعدادات في `docs/claude-project.md`، ومعها في المستودع skill `ship` (الفحوصات، CI، رابط المثبّت)، وskill `deep-review` (مراجعة مستقلة بعدة وكلاء)، وagent `rules-reviewer` (مراجعة سريعة للقواعد قبل أي PR).
 
+## 2026-12-08 — تحديث أمني للمكتبات (R220)
+
+- نص المستخدم (من خطة التشغيل): «Thread A — Security update (first priority). The monthly Audit run on 2026-12-04 (run 47283348058) found 3 known vulnerabilities in Rust crates. npm was clean. […] Change only Cargo.toml and Cargo.lock, plus any code change rusqlite 0.41 forces. Do not go to rusqlite 0.42/0.43. Leave the "unmaintained" warnings alone; they have no fix. Prove that an existing database from the previous version still opens and migrates: there is a migration test, or add one. When all of these hold, I authorize you to merge Thread A's pull request into main yourself, with a merge commit (this one only)»
+- (2026-12-08، قرار Claude بتفويض المستخدم) الـ Audit اللي انطلق على الفرع لقى 3 ثغرات جديدة في `serde_json` (نُشرت بعد 4 ديسمبر)؛ انحلت بتحديث `Cargo.lock` بس (1.0.157)، لأن شرط الدمج «0 ثغرات».
+

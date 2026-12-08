@@ -108,7 +108,10 @@ fn a_v1_db_from_the_previous_sqlite_migrates_and_keeps_its_rows() {
 
     let stored = repo.match_rows(MATCH).unwrap().expect("old match kept");
     assert_eq!(stored.players.len(), 2);
-    assert_eq!(stored.info.game_length_ms, None, "new column NULL on old rows");
+    assert_eq!(
+        stored.info.game_length_ms, None,
+        "new column NULL on old rows"
+    );
     let page = repo
         .match_history(ME, HistoryQueue::All, 0, 20, &|_| None)
         .unwrap();
@@ -170,7 +173,10 @@ fn a_v4_db_from_the_previous_sqlite_opens_with_history_and_saved_players() {
         .unwrap();
     drop(repo);
     let repo = Repo::new(open_db(&path).unwrap());
-    assert_eq!(repo.note(MATE).unwrap().as_deref(), Some("Smokes very well"));
+    assert_eq!(
+        repo.note(MATE).unwrap().as_deref(),
+        Some("Smokes very well")
+    );
 }
 
 /// Writes the two fixtures. Run it ONLY on the previous build's lockfile
@@ -232,7 +238,11 @@ fn write_old_db_fixtures() {
     let _ = std::fs::remove_file(&v4);
     {
         let repo = Repo::new(open_db(&v4).unwrap());
-        for (puuid, name, tag) in [(ME, "Self", "111"), (MATE, "Mate", "222"), (FOE, "Foe", "333")] {
+        for (puuid, name, tag) in [
+            (ME, "Self", "111"),
+            (MATE, "Mate", "222"),
+            (FOE, "Foe", "333"),
+        ] {
             repo.upsert_player(&Player {
                 puuid: puuid.into(),
                 game_name: name.into(),

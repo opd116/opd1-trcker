@@ -111,7 +111,7 @@ fn comp_updates(matches: &[(&str, i64, i64)]) -> Value {
     })
 }
 
-fn details(match_id: &str, queue: &str, start: i64) -> Value {
+pub(crate) fn details(match_id: &str, queue: &str, start: i64) -> Value {
     json!({
         "matchInfo": {
             "matchId": match_id, "mapId": "/Game/Maps/Ascent/Ascent",

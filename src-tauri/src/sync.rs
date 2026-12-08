@@ -500,12 +500,16 @@ pub async fn store_details(
 /// Details sync and the worker's sync of the same player, the backfill,
 /// Match Details) is not downloaded again: this call waits for that
 /// download instead, so it still returns with the rows stored.
+///
+/// The Match Details scoreboard's fetch: the user opened this match, so an id
+/// that answered 404 lately is asked again (review M4: only the background
+/// syncs skip it; right after a match Riot may not have published it yet).
 pub async fn fetch_missing_details(
     st: &Arc<AppState>,
     session: &Arc<RiotSession>,
     ids: Vec<String>,
 ) -> Result<(), Gone> {
-    fetch_missing_details_full(st, session, ids)
+    fetch_missing_details_with(st, session, ids, false, false)
         .await
         .map(|_| ())
 }
@@ -553,7 +557,7 @@ pub async fn fetch_missing_details_full(
     session: &Arc<RiotSession>,
     ids: Vec<String>,
 ) -> Result<DetailsFetch, Gone> {
-    fetch_missing_details_asking(st, session, ids, false).await
+    fetch_missing_details_with(st, session, ids, false, true).await
 }
 
 /// [`fetch_missing_details_full`]; with `ask_names` (R167: a roster player's
@@ -566,6 +570,18 @@ async fn fetch_missing_details_asking(
     ids: Vec<String>,
     ask_names: bool,
 ) -> Result<DetailsFetch, Gone> {
+    fetch_missing_details_with(st, session, ids, ask_names, true).await
+}
+
+/// [`fetch_missing_details_asking`]; `skip_404` leaves out the ids that
+/// answered 404 less than [`crate::state::DETAILS_404_PAUSE`] ago (review M4).
+async fn fetch_missing_details_with(
+    st: &Arc<AppState>,
+    session: &Arc<RiotSession>,
+    ids: Vec<String>,
+    ask_names: bool,
+    skip_404: bool,
+) -> Result<DetailsFetch, Gone> {
     let ids = dedupe(ids);
     if ids.is_empty() {
         return Ok(DetailsFetch::default());
@@ -574,7 +590,9 @@ async fn fetch_missing_details_asking(
         return Ok(DetailsFetch::default());
     };
     // Review M4: Riot just said it no longer has these (404, terminal).
-    missing.retain(|id| !st.details_404_recent(id));
+    if skip_404 {
+        missing.retain(|id| !st.details_404_recent(id));
+    }
     if missing.is_empty() {
         return Ok(DetailsFetch::default());
     }

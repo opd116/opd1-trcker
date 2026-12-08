@@ -1993,6 +1993,10 @@ impl Poller {
             }
             return;
         }
+        // The landing-only check after the last re-sync: the schedule is over.
+        if pm.attempt >= POST_MATCH_DELAYS.len() {
+            return;
+        }
         log::info!(
             "match {} not published yet; re-syncing the user",
             short(&pm.match_id)
@@ -2003,15 +2007,18 @@ impl Poller {
             live.party_ready.remove(&me_now);
         }
         self.ensure_worker(session);
+        // Review M3 (rules review): after the last re-sync one more check
+        // looks whether it landed the match, so the party is not left out
+        // when Riot publishes the row only then.
         let next = pm.attempt + 1;
-        if let Some(delay) = POST_MATCH_DELAYS.get(next) {
-            self.post_match = Some(PostMatch {
-                match_id: pm.match_id,
-                competitive: pm.competitive,
-                due: Instant::now() + *delay,
-                attempt: next,
-            });
-        }
+        let last = POST_MATCH_DELAYS[POST_MATCH_DELAYS.len() - 1];
+        let delay = POST_MATCH_DELAYS.get(next).copied().unwrap_or(last);
+        self.post_match = Some(PostMatch {
+            match_id: pm.match_id,
+            competitive: pm.competitive,
+            due: Instant::now() + delay,
+            attempt: next,
+        });
     }
 }
 
@@ -3208,7 +3215,9 @@ mod tests {
     #[tokio::test]
     async fn the_post_match_check_reschedules_until_the_schedule_is_used_up() {
         // The ended match never lands in this DB: each check re-syncs and
-        // schedules the next, five in all, then stops.
+        // schedules the next, five in all, then one last check that only
+        // looks (review M3: the party follows a row the fifth re-sync
+        // landed), then stops.
         let h = harness().await;
         let mut poller = Poller::held(h.st.clone());
         poller.stage = Stage::Menus;
@@ -3226,12 +3235,16 @@ mod tests {
                 gaps.push(p.due.saturating_duration_since(Instant::now()).as_secs());
             }
         }
-        // The delay to each later check, rounded down: 10, 20, 40, 80.
-        assert_eq!(gaps.len(), 4);
-        for (gap, want) in gaps.iter().zip([9, 19, 39, 79]) {
+        // The delay to each later check, rounded down: 10, 20, 40, 80, 80.
+        assert_eq!(gaps.len(), 5);
+        for (gap, want) in gaps.iter().zip([9, 19, 39, 79, 79]) {
             assert!(*gap == want || *gap == want + 1, "gap {gap} vs {want}");
         }
-        assert!(poller.post_match.is_none(), "the fifth check is the last");
+        // The last check re-syncs nobody and ends the schedule.
+        lock(&h.st.live).synced.insert(ME.to_string());
+        poller.post_match_check(&h.session).await;
+        assert!(lock(&h.st.live).synced.contains(ME), "no sixth re-sync");
+        assert!(poller.post_match.is_none(), "the schedule is over");
     }
 
     #[tokio::test]
@@ -3613,6 +3626,47 @@ mod tests {
             assert!(!live.synced.contains("mate"), "the party, once");
         }
         assert!(poller.post_match.is_none(), "done");
+    }
+
+    #[tokio::test]
+    async fn a_match_landed_by_the_last_re_sync_still_re_syncs_the_party() {
+        // Review M3, rules review: the fifth (last) re-sync of the user is the
+        // one that stores the match's RR row; one more check follows it and
+        // re-syncs the party once.
+        let h = harness().await;
+        let mut poller = Poller::held(h.st.clone());
+        poller.stage = Stage::Menus;
+        {
+            let mut live = lock(&h.st.live);
+            live.stage = Stage::Menus;
+            let mut mate = roster("mate", false);
+            mate.is_self_party = true;
+            live.slots = vec![Slot {
+                roster: mate,
+                db: PlayerDb::default(),
+            }];
+            live.synced.insert("mate".to_string());
+        }
+        poller.post_match = Some(PostMatch {
+            match_id: "m-late".into(),
+            competitive: false,
+            due: Instant::now(),
+            attempt: POST_MATCH_DELAYS.len() - 1,
+        });
+        poller.post_match_check(&h.session).await;
+        assert!(lock(&h.st.live).synced.contains("mate"), "the user only");
+        assert!(poller.post_match.is_some(), "one more check");
+        crate::sync::store_details(
+            &h.st,
+            serde_json::from_value(crate::pipeline_tests::details("m-late", "unrated", 1_000))
+                .unwrap(),
+            |_, _, _| {},
+        )
+        .await
+        .unwrap();
+        poller.post_match_check(&h.session).await;
+        assert!(!lock(&h.st.live).synced.contains("mate"), "the party, once");
+        assert!(poller.post_match.is_none());
     }
 
     #[tokio::test]

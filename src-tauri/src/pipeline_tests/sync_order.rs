@@ -790,3 +790,20 @@ async fn a_match_details_404_is_not_asked_again_by_the_next_sync() {
     }
     assert_eq!(count(&h.server, "GET", gone).await, 1, "asked once");
 }
+
+#[tokio::test]
+async fn an_opened_scoreboard_asks_a_404_match_again() {
+    // Review M4, rules review: the skip is for the background syncs. A
+    // scoreboard the user opens (the recap right after a match, which Riot
+    // may not have published yet) asks Riot again.
+    let h = harness().await;
+    let gone = "/match-details/v1/matches/m-late";
+    fails(&h, "GET", gone, 404, None).await;
+    crate::sync::fetch_missing_details_full(&h.st, &h.session, vec!["m-late".into()])
+        .await
+        .unwrap();
+    crate::sync::fetch_missing_details(&h.st, &h.session, vec!["m-late".into()])
+        .await
+        .unwrap();
+    assert_eq!(count(&h.server, "GET", gone).await, 2);
+}

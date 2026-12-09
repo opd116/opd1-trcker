@@ -342,3 +342,114 @@ async fn a_request_waits_behind_the_live_cards_own_sync() {
     .await;
     assert_eq!(count(&h.server, "GET", &comp_of(OTHER)).await, 1);
 }
+
+/// OTHER's match `id` (current act, `start`): OTHER on Blue with `mate`.
+fn other_match(id: &str, start: i64, mate: &str) -> Value {
+    json!({
+        "matchInfo": {
+            "matchId": id, "mapId": "/Game/Maps/Ascent/Ascent",
+            "gameStartMillis": start, "queueId": "competitive",
+            "isRanked": true, "completionState": "Completed"
+        },
+        "players": [
+            {"subject": OTHER, "gameName": "Other", "tagLine": "OTH", "teamId": "Blue",
+             "partyId": "p", "characterId": "agent-o",
+             "stats": {"score": 4000, "roundsPlayed": 20, "kills": 20, "deaths": 10, "assists": 3}},
+            {"subject": mate, "gameName": "Mate", "tagLine": "M8", "teamId": "Blue",
+             "partyId": "q", "characterId": "agent-m",
+             "stats": {"score": 3000, "roundsPlayed": 20, "kills": 10, "deaths": 15, "assists": 1}}
+        ],
+        "teams": [
+            {"teamId": "Blue", "won": true, "roundsWon": 13},
+            {"teamId": "Red", "won": false, "roundsWon": 7}
+        ],
+        "roundResults": []
+    })
+}
+
+#[tokio::test]
+async fn a_request_after_the_live_cards_sync_brings_the_acts_matches_into_the_open_profile() {
+    // The user's report (2026-12-09): pressed or not, the profile shows the
+    // same. The live card's sync stores OTHER's newest five competitive
+    // matches; the request must add the rest of the act's (up to 20).
+    let h = harness().await;
+    h.st.set_session(Some(h.session.clone()));
+    let now = now_ms();
+    let ids: Vec<String> = (1..=12).map(|i| format!("o{i:02}")).collect();
+    let rows: Vec<(&str, i64, i64)> = ids
+        .iter()
+        .enumerate()
+        .map(|(i, id)| (id.as_str(), now - (i as i64 + 1) * 3_600_000, 18))
+        .collect();
+    let mut comp = comp_updates(&rows);
+    comp["Subject"] = json!(OTHER);
+    // Riot's page is the asked range.
+    for end in [5usize, 20] {
+        let mut page = comp.clone();
+        page["Matches"] = json!(comp["Matches"].as_array().unwrap()[..end.min(12)]);
+        Mock::given(method("GET"))
+            .and(path(comp_of(OTHER)))
+            .and(wiremock::matchers::query_param("endIndex", end.to_string()))
+            .respond_with(ResponseTemplate::new(200).set_body_json(page))
+            .with_priority(1)
+            .mount(&h.server)
+            .await;
+    }
+    for (i, (id, start, _)) in rows.iter().enumerate() {
+        let mate = if i % 2 == 0 { MATE } else { STRANGER };
+        Mock::given(method("GET"))
+            .and(path(format!("/match-details/v1/matches/{id}")))
+            .respond_with(ResponseTemplate::new(200).set_body_json(other_match(id, *start, mate)))
+            .with_priority(1)
+            .mount(&h.server)
+            .await;
+    }
+    Mock::given(method("GET"))
+        .and(path(format!("/match-history/v1/history/{OTHER}")))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+        "Subject": OTHER, "History": [
+            {"MatchID": "o01", "GameStartTime": rows[0].1, "QueueID": "competitive"},
+            {"MatchID": "o02", "GameStartTime": rows[1].1, "QueueID": "competitive"}
+        ]})))
+        .with_priority(1)
+        .mount(&h.server)
+        .await;
+    let mut rank = mmr();
+    rank["Subject"] = json!(OTHER);
+    Mock::given(method("GET"))
+        .and(path(format!("/mmr/v1/players/{OTHER}")))
+        .respond_with(ResponseTemplate::new(200).set_body_json(rank))
+        .with_priority(1)
+        .mount(&h.server)
+        .await;
+
+    // The live card's own sync (rank phase, then matches phase).
+    crate::sync::sync_rank(&h.st, &h.session, OTHER)
+        .await
+        .unwrap();
+    crate::sync::sync_matches(&h.st, &h.session, OTHER)
+        .await
+        .unwrap();
+
+    let before = crate::commands::player_details_with(&h.st, OTHER, false)
+        .await
+        .unwrap();
+
+    crate::more_info::request(&h.st, OTHER);
+    wait_until("done", || state_of(&h, OTHER) == Some(MoreInfoState::Done)).await;
+    let after = h
+        .rec
+        .details
+        .lock()
+        .unwrap()
+        .last()
+        .cloned()
+        .expect("a details event");
+    // K/D and HS% over 5 matches before, the act's 12 after; Recent's
+    // Show more reaches 8; the teammates' shared counts grow.
+    assert_eq!((before.hero_matches, after.hero_matches), (5, 12));
+    assert_eq!((before.recent.len(), after.recent.len()), (5, 8));
+    let shared =
+        |d: &opd1_core::model::PlayerDetails| d.top_teammates.iter().map(|t| t.count).sum::<u32>();
+    assert!(shared(&after) > shared(&before));
+}

@@ -41,7 +41,7 @@
   const isSelf = $derived(!!card?.isSelf);
   const nv = $derived(card ? nameView(card.name, $meta) : undefined);
   const agent = $derived(card ? agentName($meta, card.agentId) : null);
-  const label = $derived(`${!nv || nv.text === "—" ? "Player" : nv.style === "hidden" ? "Hidden player" : nv.text} profile`);
+  const label = $derived(`${!nv || nv.text === "—" ? "Player" : nv.style === "hidden" ? "Hidden Player" : nv.text} profile`);
   const sub = $derived.by(() => {
     if (!card) return undefined;
     const lv = card.level === undefined ? undefined : card.level === null ? "—" : String(card.level);

@@ -553,9 +553,9 @@ pub struct LiveModel {
     /// Players whose card showed them hidden the last time they were on
     /// screen this run, with the agent it showed (once locked, R99) — see
     /// [`Self::note_hidden`]. Player Details builds such a player's card
-    /// off screen by the same hidden-name rule (after a dodge or the match
-    /// end), never with a name-service name from an earlier visible
-    /// sighting. Cleared when the account changes. It does not limit the
+    /// off screen by the same hidden-name rule while a match is running;
+    /// between matches it shows the best known name plainly (R221,
+    /// `details::offscreen_card`). Cleared when the account changes. It does not limit the
     /// names fill: a player hidden in a finished match is asked about after
     /// it (R153).
     pub seen_hidden: HashMap<String, Option<String>>,

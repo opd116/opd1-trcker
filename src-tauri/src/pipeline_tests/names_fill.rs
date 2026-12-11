@@ -1554,7 +1554,8 @@ async fn details_asks_for_a_teammate_hidden_now_too_and_shows_the_answer_hidden(
 async fn details_asks_for_a_hero_who_was_hidden_earlier_this_run() {
     // R153: a player shown hidden in a match earlier this run (`seen_hidden`)
     // has a Hidden Player card off screen. Their Details asks about them
-    // between matches, and the page shows the answer as a remembered name.
+    // between matches, and the page shows the answer as a plain name, as
+    // History does (R221, user 2026-12-11; review S6).
     let h = harness().await;
     lobby(&h);
     h.st.db(|repo| {
@@ -1585,13 +1586,12 @@ async fn details_asks_for_a_hero_who_was_hidden_earlier_this_run() {
     assert_eq!(puts(&h.server).await, [vec![STRANGER.to_string()]]);
     let events = h.rec.details.lock().unwrap().clone();
     let last = events.last().expect("a details event after the fill");
-    assert!(
-        matches!(
-            &last.card.name,
-            Field::Value(DisplayName::Remembered { name, tag, .. }) if name == "Real" && tag == "STR"
-        ),
-        "{:?}",
-        last.card.name
+    assert_eq!(
+        last.card.name,
+        Field::Value(DisplayName::Visible {
+            name: "Real".into(),
+            tag: "STR".into()
+        })
     );
 }
 

@@ -1497,12 +1497,50 @@ async fn a_held_poller_claims_no_worker_for_a_roster_that_needs_syncing() {
 }
 
 #[tokio::test]
-async fn a_hidden_player_who_left_the_screen_keeps_the_card_rule_in_details() {
+async fn an_open_profile_of_a_hidden_player_turns_plain_when_the_match_ends() {
+    // R221 (user, 2026-12-11; review S6): the user opens HIDDEN's profile
+    // while HIDDEN is on screen, hidden, and the DB knows their name: the
+    // remembered style. The match ends and the roster no longer shows them:
+    // the open page is rebuilt with the plain name, without a reopen.
+    let h = harness().await;
+    save_seen_name(&h.st, HIDDEN, "RealName", "OLD", now_ms()).await;
+    let mut poller = Poller::new(h.st.clone());
+    show(
+        &mut poller,
+        &h,
+        Stage::Ingame,
+        vec![roster(ME, false), hidden_ally("locked")],
+    )
+    .await;
+    let open = crate::commands::player_details_for(&h.st, HIDDEN)
+        .await
+        .unwrap();
+    assert!(
+        matches!(open.card.name, Field::Value(DisplayName::Remembered { .. })),
+        "{:?}",
+        open.card.name
+    );
+    show(&mut poller, &h, Stage::Menus, vec![roster(ME, false)]).await;
+    let last = h.rec.details.lock().unwrap().last().cloned().unwrap();
+    assert_eq!(last.card.puuid, HIDDEN);
+    assert_eq!(
+        last.card.name,
+        Field::Value(DisplayName::Visible {
+            name: "RealName".into(),
+            tag: "OLD".into()
+        })
+    );
+}
+
+#[tokio::test]
+async fn a_hidden_player_who_left_the_screen_shows_the_known_name_between_matches() {
     // HIDDEN is incognito in the user's Agent Select; the user opens their
-    // Details, then a dodge takes them off the screen before a rebuild. The
-    // rebuilt card keeps the card rule: Hidden Player / the agent while no
-    // name is known, and (R145) the remembered style — never the visible
-    // style — once the DB knows the name from any source.
+    // Details, then a dodge takes them off the screen before a rebuild.
+    // R221 (user, 2026-12-11; review S6): between matches the header shows
+    // the best name the DB knows plainly, as History and Saved do; with no
+    // name known it keeps the card rule (Hidden Player / the agent). While a
+    // match is running, an off-screen player seen hidden keeps the card rule
+    // (the remembered style, R145), and on screen nothing changes.
     let h = harness().await;
     let now = now_ms();
     // A first sighting while hidden: level and card only, no name.
@@ -1568,6 +1606,16 @@ async fn a_hidden_player_who_left_the_screen_keeps_the_card_rule_in_details() {
         from_map_id: None,
         from_start_ms: Some(seen_at),
     };
+    let plain = |name: &str, tag: &str| {
+        Field::Value(DisplayName::Visible {
+            name: name.into(),
+            tag: tag.into(),
+        })
+    };
+    let off_screen = crate::details::build(&h.st, HIDDEN).await.unwrap();
+    assert_eq!(off_screen.card.name, plain("RealName", "OLD"));
+    // While a match is running (In Game without them), the card rule.
+    show(&mut poller, &h, Stage::Ingame, vec![roster(ME, false)]).await;
     let off_screen = crate::details::build(&h.st, HIDDEN).await.unwrap();
     assert_eq!(off_screen.card.name, Field::Value(seen_name.clone()));
     // …and while they are on screen, hidden, in Agent Select.
@@ -1583,8 +1631,12 @@ async fn a_hidden_player_who_left_the_screen_keeps_the_card_rule_in_details() {
     show(&mut poller, &h, Stage::Menus, vec![roster(ME, false)]).await;
 
     // A name the user learned in their own finished match, newer than that
-    // sighting: it wins, as an own-match name.
+    // sighting: it wins, shown plainly between matches…
     store_split_match(&h.st).await;
+    let off_screen = crate::details::build(&h.st, HIDDEN).await.unwrap();
+    assert_eq!(off_screen.card.name, plain("SecretName", "HID"));
+    // …and as an own-match name in the remembered style while a match runs.
+    show(&mut poller, &h, Stage::Ingame, vec![roster(ME, false)]).await;
     let off_screen = crate::details::build(&h.st, HIDDEN).await.unwrap();
     assert!(
         matches!(
@@ -1598,6 +1650,7 @@ async fn a_hidden_player_who_left_the_screen_keeps_the_card_rule_in_details() {
         "{:?}",
         off_screen.card.name
     );
+    show(&mut poller, &h, Stage::Menus, vec![roster(ME, false)]).await;
     assert!(!leaks(&off_screen), "the older sighting's name lost");
 
     // Seen visible later: the stored name, as before.

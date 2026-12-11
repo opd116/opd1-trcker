@@ -13,7 +13,9 @@ Read `AGENTS.md`, `CLAUDE.md`, then the relevant user requirements and decisions
   - 6: `ui/src/lib/livev2.ts` `nameView`: `Hidden Player`, tip `Hidden name`; the drawer's aria label `Hidden Player profile`.
 - **Tests first:** new `an_open_profile_of_a_hidden_player_turns_plain_when_the_match_ends`, `a_db_from_a_newer_build_fails_startup_as_a_db_failure_and_is_left_alone`, `startup_notice` units; the dodge test (renamed `..._shows_the_known_name_between_matches`) and `details_asks_for_a_hero_who_was_hidden_earlier_this_run` now expect the plain name between matches and still check the remembered style during a match. Each failed before its fix.
 - **Overlap with open PRs:** PR 23 also edits `lib.rs` (single instance, in `run()`), `details.rs` (`build`), `state.rs` and `names_fill.rs`, and PR 22 edits `ProfileDrawer.svelte`; the hunks here are elsewhere in those files. Nothing here depends on them.
-- **Next:** CI + regenerated Compact references (the Live hidden text changed), the user's Windows test, merge only on the user's word.
+- **CI:** the baselines job (run 48799662903) re-rendered the references; only `live-pregame` (both sizes) really changed (`Hidden player` → `Hidden Player`, 68 px), the other eight PNGs differ by encoder noise (0 pixels over 8/255). Run 48800478399 on `951db28`: checks green and the Windows installer built (artifact `OPD1-TRCKER-0.4.0-setup`). PR #24.
+- **Rules review:** no violations; its one lightness note (an open profile with no known name rebuilt on every roster apply) is fixed in `a818752`.
+- **Next:** the user's Windows test, merge only on the user's word.
 
 ## Security update (R220) - 2026-12-08
 

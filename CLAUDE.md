@@ -32,6 +32,7 @@ The name is spelled `OPD1 TRCKER` on purpose. Never "correct" it to TRACKER.
 | R218 | 2026-12-07 | active | Party fix: same `partyId` in any shared match of the last two confirms (any team, custom/warm-up); history details fetched first; spine runs through rows between members, overlapping groups in separate lanes |
 | R219 | 2026-12-08 | active | Lightness pass: pages other than Live and the profile drawer load on first open; WebView2 low memory target while hidden; 520px `mapThumb` for small map boxes |
 | R220 | 2026-12-08 | active | Security update: rusqlite 0.41 (SQLite 3.54.1), cookie, url, rustix, tokio, serde_json; old-SQLite DB fixtures prove the upgrade |
+| R221 | 2026-12-11 | active | Native message when startup or the DB open fails; off-screen profile of a once-hidden player shows the known name plainly between matches; Live/Glance `Hidden Player` + tip `Hidden name` |
 
 
 ## Working with the user
@@ -140,7 +141,7 @@ Match History, Settings (empty for now), Saved players with notes, Skins, ASCII 
 ## Hidden names (incognito)
 
 - If a player's identity is hidden, hide **only** the Riot ID + Tag. Every other field stays visible.
-- Until the player locks an agent (only possible in Agent Select): `Hidden Player` in the hidden-name style, empty agent slot (never a placeholder agent).
+- Until the player locks an agent (only possible in Agent Select): `Hidden Player` in the hidden-name style, empty agent slot (never a placeholder agent). Tooltip `Hidden name` everywhere, Live and Glance included (R221).
 - Once the player locks an agent (hovering doesn't count — R99, user 2026-09-29): the agent name, no tag.
 - The user's own card always shows the user's own name (from the local chat session, never name-service) (R43/R49).
 - These rules apply everywhere a live player appears, including Player Details (Top 3 Teammates, encounter rows) and Match Details (R18).
@@ -148,7 +149,7 @@ Match History, Settings (empty for now), Saved players with notes, Skins, ASCII 
 - **Exception:** if the DB already knows that player's name, show it during live stages in the remembered-name style (Card indicators). Which sources count is in the R145 paragraph below.
 - **Never request a hidden player's name** from any endpoint (name-service or otherwise) while that player is incognito in a live stage (R150 below).
 - **Names from any source (R145, user 2026-09-30) and name-service (R150):** During live stages, a hidden player's name shows in the remembered style when the DB knows it from any source: the user's own matches, other matches, or a name-service answer from when the player was visible. The tooltip names the source. Outside live stages, name-service may be asked for match participants with no known name. Riot blanks anyone who currently hides their name. A live-incognito player's **name** is never requested (name-service is never called for them during a live stage); their rank, stats and history are fetched like anyone's ("every other field stays visible").
-- After a match ends, show names as the client/match-details shows them. The game's own Match History shows every player's real name after the match, so the app asks name-service once for that match's other players, including the ones hidden during it (R151–R153, user 2026-09-30), stores the names by PUUID, and shows them later in the remembered style. Player Details / Match Details ask for the names they lack. Asks are only sent between matches: nothing is asked while the stage is Agent Select or In Game (a Deathmatch counts as a match too).
+- After a match ends, show names as the client/match-details shows them. The game's own Match History shows every player's real name after the match, so the app asks name-service once for that match's other players, including the ones hidden during it (R151–R153, user 2026-09-30), stores the names by PUUID, and shows them later in the remembered style. (R221) Between matches, the profile header of a player seen hidden who is now off the live screen shows the best known name plainly, as History does; while a match runs it keeps the remembered style. Player Details / Match Details ask for the names they lack. Asks are only sent between matches: nothing is asked while the stage is Agent Select or In Game (a Deathmatch counts as a match too).
 - Match Details: in every view, a player incognito on the live screen now shows as on their card: the remembered name when the DB knows it from any source (R145), else the agent name (R93). Otherwise, a match the user played shows names as match-details gives them, and so does a match the user did not play when Riot returns them (R143); a player with no stored name shows as the agent name (or the remembered name). A row Riot left blank shows the name stored in the players table, else the agent name (R145 supersedes R74's rule that only the user's own matches supply known names; match-details has no incognito flag).
 
 ## Smart data (SQLite)

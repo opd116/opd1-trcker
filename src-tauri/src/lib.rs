@@ -12,8 +12,8 @@
 //! - `my_stats` — My Stats' DB-only computation and its `"mystats"` push
 //! - `imgproto` — the `img` URI scheme
 //! - `commands` — IPC commands
-//! - `v2` — the redesign's commands, one file per area (R189)
 //! - `startup_notice` — the native message when setup fails (R221)
+//! - `v2` — the redesign's commands, one file per area (R189)
 
 mod commands;
 mod details;
@@ -27,11 +27,12 @@ mod pipeline_tests;
 mod poll;
 mod rank_retry;
 mod roster;
-mod startup_notice;
 mod state;
 mod store;
 mod sync;
 mod v2;
+// Kept after `v2`, on a line of its own.
+mod startup_notice;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -97,7 +98,12 @@ fn build_state(
 /// (`%APPDATA%\com.opd1.trcker`, until the next reinstall clears it), so the user can send it.
 /// R221: then a native message box says so (`startup_notice`); `db` when the
 /// DB could not be opened.
-fn startup_failed(app: &tauri::App, e: &dyn std::fmt::Display, db: bool) {
+fn startup_failed(app: &tauri::App, e: &dyn std::fmt::Display) {
+    report_startup_failure(app, e, false);
+}
+
+/// [`startup_failed`], with `db` saying the DB could not be opened.
+fn report_startup_failure(app: &tauri::App, e: &dyn std::fmt::Display, db: bool) {
     log::error!("setup failed: {e}");
     let log = app.path().app_data_dir().ok().and_then(|dir| {
         let _ = std::fs::create_dir_all(&dir);
@@ -168,12 +174,13 @@ pub fn run() {
         ])
         .setup(|app| {
             let started = std::time::Instant::now();
-            let st = init_state(app)
-                .inspect_err(|e| startup_failed(app, e, e.is::<startup_notice::DbOpenFailed>()))?;
+            let st = init_state(app).inspect_err(|e| {
+                report_startup_failure(app, e, e.is::<startup_notice::DbOpenFailed>())
+            })?;
             log::info!("setup: state ready in {} ms", started.elapsed().as_millis());
             app.manage(st.clone());
             // R189: autostart plugin, tray, stored window settings, `--minimized`.
-            v2::window::setup(app, &st).inspect_err(|e| startup_failed(app, e, false))?;
+            v2::window::setup(app, &st).inspect_err(|e| startup_failed(app, e))?;
             // R189: "Saved player in my match" — the poll loop decides when
             // (once per player per match, `savedAlert` on); the toast reads
             // the `sound` setting when it fires. A weak handle, so the hook

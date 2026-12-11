@@ -198,32 +198,42 @@ fn encounter_row(e: EncounterRow, lookup: &dyn Fn(&str) -> Option<String>) -> En
 /// row (as the Closed stage does for the user), data from the DB. A player
 /// whose card showed them hidden when last on screen (`seen_hidden`: the
 /// Details was opened in Agent Select, then a dodge or the match end took
-/// them off screen) keeps that card's rule — Hidden Player, the agent, or
-/// (R145) the best name the DB knows from any source, in the remembered
-/// style; that includes the `players` row's name from an earlier visible
-/// sighting (its `Seen` kind), never shown in the visible style.
+/// them off screen):
+/// - between matches (R221, user 2026-12-11; review S6), the best name the
+///   DB knows from any source (R145) is shown plainly, as History and Saved
+///   show it once the match is over; with no name known, the card rule
+///   below;
+/// - while a match is running, the card's rule — Hidden Player, the agent,
+///   or the best name the DB knows in the remembered style (R145); that
+///   includes the `players` row's name from an earlier visible sighting
+///   (its `Seen` kind), never shown in the visible style then.
 ///
 /// A player the DB knows only from stored matches (saved from a History
 /// scoreboard or a recap, never on a live roster) has no `players` row, or
 /// one without a name: the card then has no level or card art, and a
 /// visible name comes from those matches (`PlayerDb::remembered`).
 fn offscreen_card(st: &AppState, puuid: &str, mut db: crate::store::PlayerDb) -> PlayerCard {
+    let live = lock(&st.live);
+    let is_self = live.self_puuid.as_deref() == Some(puuid);
+    let seen_hidden = (!is_self).then(|| live.seen_hidden.get(puuid)).flatten();
     let row = db.row.get_or_insert_with(|| StoredPlayer {
         game_name: String::new(),
         tag_line: String::new(),
         account_level: 0,
         card_id: String::new(),
     });
-    if row.name().is_none() {
+    // R221: between matches a player seen hidden is named by the best name
+    // the DB knows (newest of any source, R145), not only the row's.
+    let plain_known = seen_hidden.is_some() && live.between_matches();
+    if row.name().is_none() || plain_known {
         if let Some(known) = &db.remembered {
             row.game_name = known.name.clone();
             row.tag_line = known.tag.clone();
         }
     }
+    let named = row.name().is_some();
     let mut slot: Slot = closed_self_slot(puuid, db).expect("the row was just filled in");
-    let live = lock(&st.live);
-    let is_self = live.self_puuid.as_deref() == Some(puuid);
-    let hidden = (!is_self).then(|| live.seen_hidden.get(puuid)).flatten();
+    let hidden = seen_hidden.filter(|_| !(plain_known && named));
     slot.roster = RosterPlayer {
         is_self_party: is_self,
         incognito: hidden.is_some(),
@@ -278,11 +288,31 @@ pub async fn refresh_open_after_live_change(st: &Arc<AppState>) {
     if !on_screen.contains(&puuid) {
         // Not on the roster: nothing changed for them, unless their Top 3
         // holds someone who is on it now, or who was shown hidden (R18: who
-        // is hidden on screen decides how a teammate shows).
+        // is hidden on screen decides how a teammate shows), or they were
+        // shown hidden themselves (R221: their header follows the stage,
+        // `offscreen_card`).
+        // Rebuilt only when the stage flipped what their header shows (Agent
+        // Select re-polls every 3 s).
+        let (seen_hidden, between) = {
+            let live = lock(&st.live);
+            (
+                live.seen_hidden.contains_key(&puuid),
+                live.between_matches(),
+            )
+        };
         let touched = st.open_details_of(&puuid).is_some_and(|d| {
-            d.top_teammates.iter().any(|t| {
-                on_screen.contains(&t.puuid) || !matches!(t.name, DisplayName::Visible { .. })
-            })
+            // Between matches a remembered header turns plain; during a match
+            // a plain one turns back. A header with no name known stays as
+            // it is (a names-fill answer rebuilds the page by itself).
+            let flips = match &d.card.name {
+                Field::Value(DisplayName::Remembered { .. }) => between,
+                Field::Value(DisplayName::Visible { .. }) => !between,
+                _ => false,
+            };
+            (seen_hidden && flips)
+                || d.top_teammates.iter().any(|t| {
+                    on_screen.contains(&t.puuid) || !matches!(t.name, DisplayName::Visible { .. })
+                })
         });
         if touched {
             refresh(st, &puuid).await;

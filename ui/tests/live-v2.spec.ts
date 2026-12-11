@@ -54,7 +54,7 @@ test("agent select: chip, countdown, lock count, your team only, the enemy place
   await expect(page.locator("main section.compact-team")).toHaveCount(1);
   await expect(page.locator(".enemy-ph .ph-label")).toHaveText("ENEMY TEAM");
   await expect(page.locator("main [data-row] .portrait:not(:has(img))")).toHaveCount(3);
-  await expect(page.locator("main [data-row] strong.hidden")).toHaveText(["Hidden player"]);
+  await expect(page.locator("main [data-row] strong.hidden")).toHaveText(["Hidden Player"]);
   // The enemy side of the matchup is unknown.
   await expect(page.locator(".enemy-ph [data-row]")).toHaveCount(0);
 });

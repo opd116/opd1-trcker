@@ -391,3 +391,9 @@ User rejected the new colors and party treatment. Return to the old black/gray p
 - نص المستخدم (من خطة التشغيل): «Thread A — Security update (first priority). The monthly Audit run on 2026-12-04 (run 47283348058) found 3 known vulnerabilities in Rust crates. npm was clean. […] Change only Cargo.toml and Cargo.lock, plus any code change rusqlite 0.41 forces. Do not go to rusqlite 0.42/0.43. Leave the "unmaintained" warnings alone; they have no fix. Prove that an existing database from the previous version still opens and migrates: there is a migration test, or add one. When all of these hold, I authorize you to merge Thread A's pull request into main yourself, with a merge commit (this one only)»
 - (2026-12-08، قرار Claude بتفويض المستخدم) الـ Audit اللي انطلق على الفرع لقى 3 ثغرات جديدة في `serde_json` (نُشرت بعد 4 ديسمبر)؛ انحلت بتحديث `Cargo.lock` بس (1.0.157)، لأن شرط الدمج «0 ثغرات».
 
+## 2026-12-11 — موافقة على اقتراحات 1 و5 و6 من مراجعة ديسمبر (R221)
+
+- نص المستخدم: «شف اقتراح 1 موافق عليه. واقتراح 5 موافق عليه. واقتراح 6 موافق عليه.»
+- (R221، اقتراح 1) إذا البرنامج ما قدر يشتغل أو يفتح بياناته (مثلًا نسخة أقدم انثبتت فوق نسخة أحدث، أو الملف خربان) تطلع رسالة ويندوز بالإنجليزي تقول وش صار، وتذكر مكان `startup-error.log`. البيانات ما تنمسح ولا تتعدل.
+- (R221، اقتراح 5) بعد المباراة (بين المباريات)، بروفايل لاعب كان اسمه مخفي يعرض اسمه الحقيقي اللي يعرفه البرنامج بالخط العادي، مثل سجل المباريات. وقت المباراة ما يتغير شي، وما ينطلب اسمه من Riot وقت المباراة.
+- (R221، اقتراح 6) Live وGlance يكتبون «Hidden Player» (حرف P كبير) والتلميح «Hidden name»، نفس البروفايل.

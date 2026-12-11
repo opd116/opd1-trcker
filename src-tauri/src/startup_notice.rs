@@ -25,7 +25,8 @@ impl fmt::Display for DbOpenFailed {
 impl std::error::Error for DbOpenFailed {}
 
 /// The message box's title.
-pub const TITLE: &str = "OPD1 TRCKER";
+#[cfg(windows)]
+const TITLE: &str = "OPD1 TRCKER";
 
 /// The message for a setup failure: `db` when the DB could not be opened;
 /// `log` is the written `startup-error.log` (`None` when it could not be

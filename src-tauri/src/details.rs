@@ -301,8 +301,15 @@ pub async fn refresh_open_after_live_change(st: &Arc<AppState>) {
             )
         };
         let touched = st.open_details_of(&puuid).is_some_and(|d| {
-            let plain = matches!(d.card.name, Field::Value(DisplayName::Visible { .. }));
-            (seen_hidden && plain != between)
+            // Between matches a remembered header turns plain; during a match
+            // a plain one turns back. A header with no name known stays as
+            // it is (a names-fill answer rebuilds the page by itself).
+            let flips = match &d.card.name {
+                Field::Value(DisplayName::Remembered { .. }) => between,
+                Field::Value(DisplayName::Visible { .. }) => !between,
+                _ => false,
+            };
+            (seen_hidden && flips)
                 || d.top_teammates.iter().any(|t| {
                     on_screen.contains(&t.puuid) || !matches!(t.name, DisplayName::Visible { .. })
                 })

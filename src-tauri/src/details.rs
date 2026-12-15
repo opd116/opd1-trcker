@@ -403,6 +403,9 @@ pub async fn build(st: &Arc<AppState>, puuid: &str) -> Result<PlayerDetails, Str
     };
     let season_start = st.current_act().map(|a| a.start_ms);
     let scope = st.profile_scope(puuid);
+    // R222: a member of the user's party has no lock: their last 5's K/D and
+    // HS% are shown, as on their Live row.
+    let party_member = scope == ProfileScope::Last5 && st.is_self_party_member(puuid);
 
     let p = puuid.to_string();
     let assets = st.assets.clone();
@@ -415,14 +418,20 @@ pub async fn build(st: &Arc<AppState>, puuid: &str) -> Result<PlayerDetails, Str
             };
             let (recent, teammates, hero) = match scope {
                 // R222: the newest 5 competitive matches, any act (the Live
-                // row's); K/D and HS% stay locked, so none is computed.
+                // row's); K/D and HS% stay locked (none is computed), except
+                // for a party member, who has no lock.
                 ProfileScope::Last5 => {
                     let recent = recent_matches(repo, &p, PROFILE_LAST5, &lookup)?;
                     let teammates = match recent.iter().map(|m| m.start_ms).min() {
                         Some(oldest) => repo.top_teammates(&p, oldest, TOP_TEAMMATES)?,
                         None => Vec::new(),
                     };
-                    (recent, teammates, HeroStats::default())
+                    let hero = if party_member {
+                        crate::store::last_hero_stats(repo, &p, PROFILE_LAST5)?
+                    } else {
+                        HeroStats::default()
+                    };
+                    (recent, teammates, hero)
                 }
                 // R116: the hero's K/D and HS% — the act's recent matches;
                 // with no current act known, no match belongs to it.

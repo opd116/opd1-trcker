@@ -229,6 +229,11 @@ describe("statCells", () => {
     expect(s[2]!.tip).toBe("6 wins in 10 games\nThis act · competitive");
     expect(s[0]!.color).toBe("#00C853"); // hero K/D 1.52 is strong green, strongest band starts at 1.24
   });
+  it("R222: a party member's last-5 numbers name their scope without the act", () => {
+    const s = statCells(card({ isSelfParty: true }), details({ scope: "last5", heroMatches: 5 }), { highlight: true });
+    expect(s[0]!.tip).toBe("Kills per death\nLast 5 competitive");
+    expect(s[0]!.locked).toBeUndefined();
+  });
   it("skeletons the details stats while loading", () => {
     expect(statCells(card(), null, { highlight: true }).map((x) => x.value)).toEqual([undefined, undefined, "60%", "6–4"]);
   });

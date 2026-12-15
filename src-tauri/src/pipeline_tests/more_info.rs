@@ -134,10 +134,22 @@ async fn an_open_from_anywhere_else_syncs_by_itself_and_the_users_own_page_never
 #[tokio::test]
 async fn a_party_member_s_page_stays_on_their_last_five_and_asks_nothing() {
     // R222: the user's own party: last 5 only, no lock, no last-20 sync,
-    // from Live or from anywhere else.
+    // from Live or from anywhere else. Their K/D and HS% are shown, over
+    // the same 5 matches as their Live row.
     let h = harness().await;
     h.st.set_session(Some(h.session.clone()));
     comp_answers(&h, OTHER).await;
+    let now = now_ms();
+    for i in 0..7 {
+        super::status::store_comp_match(
+            &h,
+            &format!("pm-{i}"),
+            SPLIT_PATH,
+            now - 10_000 + i,
+            &[OTHER],
+        )
+        .await;
+    }
     {
         let mut live = lock(&h.st.live);
         let mut r = roster(OTHER, false);
@@ -152,6 +164,9 @@ async fn a_party_member_s_page_stays_on_their_last_five_and_asks_nothing() {
             .await
             .unwrap();
         assert_eq!(d.scope, ProfileScope::Last5);
+        assert_eq!(d.hero_matches, 5, "the last 5");
+        assert!(d.hero_kd.is_some() && d.hero_hs.is_some(), "shown, no lock");
+        assert_eq!(d.recent.len(), 5);
     }
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(count(&h.server, "GET", &comp_of(OTHER)).await, 0);

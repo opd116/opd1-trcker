@@ -2308,6 +2308,17 @@ impl AppState {
     /// the act's. A member of the user's own party on the live roster: their
     /// last 5, always. Opened from Live: the last 5 until their `Request
     /// more information` is done. Anyone else: the act's.
+    /// R222: `puuid` is in the user's own party on the live roster (not the
+    /// user).
+    pub fn is_self_party_member(&self, puuid: &str) -> bool {
+        let live = lock(&self.live);
+        live.self_puuid.as_deref() != Some(puuid)
+            && live
+                .slots
+                .iter()
+                .any(|s| s.roster.puuid == puuid && s.roster.is_self_party)
+    }
+
     pub fn profile_scope(&self, puuid: &str) -> ProfileScope {
         let party_member = {
             let live = lock(&self.live);

@@ -449,6 +449,13 @@ pub fn last_comp_maps(
     Ok(opd1_core::mystats::maps_table(&rows))
 }
 
+/// R222: a party member's profile K/D and HS% over their newest `n`
+/// competitive matches, any act (the Live row's window).
+pub fn last_hero_stats(repo: &Repo, puuid: &str, n: u32) -> Result<HeroStats> {
+    let rows = repo.comp_matches(puuid, i64::MIN..i64::MAX, n)?;
+    Ok(hero_stats(&rows))
+}
+
 /// R116: Player Details' hero K/D and HS% — pooled over `puuid`'s
 /// [`TEAMMATE_WINDOW`] (20) newest current-act (`start_ms >= act_start_ms`)
 /// competitive matches, the window the Details sync fetches for Top 3, so it

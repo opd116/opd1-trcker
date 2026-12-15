@@ -217,7 +217,8 @@ export function statCells(
 ): StatCell[] {
   const on = opts.highlight;
   const n = details?.heroMatches ?? 0;
-  const heroScope = `Last ${n} competitive · this act`;
+  // R222: a party member's last-5 page counts any act, as their Live row.
+  const heroScope = details?.scope === "last5" ? `Last ${n} competitive` : `Last ${n} competitive · this act`;
   const wins = card.actWins;
   const games = card.actGames;
   const record = recordCounts(wins, games);

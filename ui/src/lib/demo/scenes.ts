@@ -41,7 +41,7 @@ import {
 
 export type SceneName =
   | "boot" | "closed" | "closed-empty" | "lobby1" | "lobby2" | "lobby2-loading" | "lobby2-unranked" | "lobby3" | "lobby4" | "lobby5"
-  | "pregame" | "pregame-nomap" | "pregame-loading" | "ingame" | "ingame-longnames" | "ingame-parties4" | "ingame-trio-duo" | "ingame-parties-split" | "ingame-partial" | "ingame-unranked"
+  | "pregame" | "pregame-nomap" | "pregame-loading" | "ingame" | "ingame-longnames" | "ingame-parties4" | "ingame-trio-duo" | "ingame-parties-split" | "ingame-myparty" | "ingame-partial" | "ingame-unranked"
   | "ingame-loading" | "ingame-nometa" | "ingame-remembered" | "ingame-rr-unknown"
   | "details" | "details-more" | "details-self" | "details-hidden" | "details-empty" | "details-loading" | "details-longnames" | "details-partial"
   | "details-nostats"
@@ -582,7 +582,8 @@ export async function resolveDetails(scene: string | null, puuid: string, sync =
   // from anywhere, is the player's last 5 with no hero K/D or HS%.
   const party = d.card.isSelfParty && !d.card.isSelf;
   const live5 = !sync && !d.card.isSelf && (await import("./moreInfo")).demoMoreInfo()[puuid]?.state !== "done";
-  return party || live5 ? last5(d) : d;
+  // A party member keeps their last-5 K/D and HS% (no lock); the demo reuses the card's numbers.
+  return party ? { ...last5(d), heroKd: d.heroKd, heroHs: d.heroHs, heroMatches: 5 } : live5 ? last5(d) : d;
 }
 
 /** R222: `d` as the `last5` scope builds it: the newest 5 matches, no hero K/D or HS%. */

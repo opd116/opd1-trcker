@@ -4509,6 +4509,27 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_new_match_from_the_menus_clears_the_more_information_requests() {
+        // R222: a player unlocked between matches (from the recap) is locked
+        // again once the next match starts.
+        let h = harness().await;
+        let presence = switchable_presence(&h, "MENUS", "competitive").await;
+        let mut poller = Poller::held(h.st.clone());
+        poller.stage = Stage::Menus;
+        poller.presence_stage = Stage::Menus;
+        poller.party_key = mocked_party_key();
+        lock(&h.st.live).stage = Stage::Menus;
+        let asked = |st: &AppState| st.more_info_snapshot().contains_key("someone");
+        h.st.more_info_update(|r| r.request("someone", 0));
+
+        poller.presence_tick(&h.session).await.unwrap();
+        assert!(asked(&h.st), "still between matches");
+        *presence.lock().unwrap() = ("PREGAME".into(), "competitive".into());
+        poller.presence_tick(&h.session).await.unwrap();
+        assert!(!asked(&h.st), "a new match started");
+    }
+
+    #[tokio::test]
     async fn a_dodge_back_to_the_lobby_does_not_sync_the_party_again() {
         // Approved 2026-12-15: Agent Select back to the menus with no match
         // played changes nobody's data, so the party is not asked again.

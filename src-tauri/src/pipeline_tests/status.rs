@@ -953,7 +953,13 @@ async fn the_alert_is_off_when_the_setting_is_off_and_nothing_breaks_without_the
 
 /// A competitive match of the current act on `map` with these players (all
 /// Blue, Blue won).
-async fn store_comp_match(h: &Harness, id: &str, map: &str, start_ms: i64, players: &[&str]) {
+pub(super) async fn store_comp_match(
+    h: &Harness,
+    id: &str,
+    map: &str,
+    start_ms: i64,
+    players: &[&str],
+) {
     let m = Match {
         match_id: id.into(),
         map_id: map.into(),

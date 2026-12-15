@@ -1608,6 +1608,7 @@ Every ruling made while building OPD1 TRCKER, in number order (R1 to R176). Each
 - **User's own page:** the current act's last 20, with no lock and no sync on open; its matches come from the live sync and the own-history backfill (app start, after each match).
 - **Elsewhere:** a profile opened from History, Saved players or a scoreboard keeps syncing by itself (R216).
 - **Wire:** `PlayerDetails.scope` = `last5` | `act20`.
+- **Row mark (point 7, user's choice A, 2026-12-15):** the user's own row and their own party members' rows on Live get a 3px red left edge (`--accent`) and a light red tint (`--accent-faint`); Glance rows of the same players carry its existing own-row tint and red border. Other parties keep their spines. Option B (red portrait frame + red name) was not chosen.
 - **Why:** the user found the R216 button useless (the visible change was small, 2026-12-09) and chose this plan (2026-12-15), with answers: hidden under the lock, not last-5 numbers; last 20 = current act ranked; the other sections follow the scope; own page last 20 refreshed only at set moments.
 - **Status:** active. Supersedes R216's "Request more information" button text and its unlocked-by-default K/D/HS%, and R116's Average ACS cell.
 

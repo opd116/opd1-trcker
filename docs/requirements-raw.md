@@ -404,6 +404,7 @@ User rejected the new colors and party treatment. Return to the old black/gray p
 - أجوبته على الأسئلة الأربعة: «Before unlocking: K/D and HS% in the profile are NOT shown at all (blurred/hidden under the lock), not last-5 numbers. The lock carries text explaining that unlocking shows last-20 stats. Last 20 = last 20 ranked in the current act. Top teammates, Map performance, Recent matches: before unlocking show last 5 only; after unlocking update to last 20 ranked current act. His own profile: last 20, but not refreshed constantly; only at set moments like app start or match end. Party members: last 5 only.»
 - (R222) بروفايل لاعب من Live يعرض آخر 5 رانكد، وK/D وHS% مخفية تحت قفل فيه شرح وزر `Show last 20 matches stats`. الضغط يجيب آخر 20 رانكد من الآكت الحالي ويحدث كل البروفايل ويحفظها. القفل يرجع لما تخلص المباراة معه أو ينلغى اختيار العملاء. ربعك في البارتي آخر 5 بس بدون قفل. بروفايلك آخر 20 بدون طلبات عند الفتح. Avg ACS انشال.
 - (R222، نقطة 7) علامة تميز صفك وصفوف ربعك: شكلين ينرسلون له يختار منهم.
+- (R222، نقطة 7، وصل عن طريق المنسق 2026-12-15) اختار الشكل A: خط أحمر على يسار الصف وخلفية حمرا خفيفة، لصفه وصفوف ربعه.
 - وافق بعد (عن طريق المنسق) على 3 تحسينات صغيرة في الطلبات: بعد الـ dodge ما يعيد فحص البارتي إلا إذا تغير شي؛ فشل تحميل بروفايل من السجل ينتظر قبل ما يعيد؛ بعد مباراة مو رانكد أو نوعها مو معروف توقف الفحوصات بدري.
 
 ## 2026-12-15 — إلغاء اقتراحات 2 و3 و4 و7 و8 (R223)

@@ -258,6 +258,13 @@ describe("row fields", () => {
     expect(rowView(card({ isSelf: true, encounters: { with: 2, against: 0 } }), 0, [], ctx()).met).toBeNull();
   });
 
+  it("R222 mark A: the user's row and their own party's rows are `mine`, nobody else's", () => {
+    expect(rowView(card({ isSelf: true, isSelfParty: true }), 0, [], ctx()).mine).toBe(true);
+    expect(rowView(card({ isSelfParty: true }), 0, [], ctx()).mine).toBe(true);
+    expect(rowView(card({ party: { group: 0, confirmed: true } }), 0, [], ctx()).mine).toBe(false);
+    expect(rowView(card(), 0, [], ctx()).mine).toBe(false);
+  });
+
   it("a note shows only for a saved player", () => {
     const r = rowView(card(), 0, [], ctx({ marks: { saved: [], notes: { p1: "x" }, notSmurf: [] } }));
     expect(r.note).toBe("");

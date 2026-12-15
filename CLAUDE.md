@@ -96,6 +96,7 @@ The name is spelled `OPD1 TRCKER` on purpose. Never "correct" it to TRACKER.
 
 **Card indicators** (one meaning, one look, each explained by a tooltip; no visible legend):
 - Outline around the card = the user's own card.
+- (R222, user's choice A) 3px red left edge + light red tint = the user's own row and their own party members' rows (Glance: the own-row tint and red border on the same rows).
 - Solid left party spine with small arrows into the portraits + party-coloured portrait frame = detected party (R208, R209: solid for likely and confirmed alike). Tooltip `Party · likely` / `Party · confirmed`.
 - ⟲ + count = past competitive matches with the user (see Encounters).
 - Eye-off icon + dotted-underlined name + tag = hidden player's name remembered by the DB, from any source (R145). The tooltip names the source: `Hidden name · known from your match` or `Hidden name · known from a past match`, each + map · date; `Hidden name · seen before` + date only.

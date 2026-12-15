@@ -13,7 +13,8 @@ Read `AGENTS.md`, `CLAUDE.md`, then the relevant user requirements and decisions
 - **UI:** `RankCard` draws locked K/D and HS% as blurred stand-ins; the drawer's lock strip (text + button, busy / failed / retry states from `moreButton`); no Avg ACS; DEV demo answers the scope (new scene `ingame-myparty`).
 - **Tests changed on purpose:** the own-page test now expects no sync; dodge name tests expect no new name-service ask; the new-match reset test became match-end, dodge and new-match-from-menus tests. New tests for every change above.
 - **Verification (local):** cargo fmt / clippy / workspace tests green (opd1-trcker lib 692); `ui` check, Vitest 724, Playwright 375 passed / 37 visual skipped; build clean. Rules review: two follow-ups fixed (party member's last-5 K/D shown; new-match reset test).
-- **Next:** the user picks the party mark (A: red edge + tint, B: red frame + red name; shots in `/mnt/project-files/shots-2026-12-15-lock/`), then build it, regenerate references, installer, Windows test. No merge without the user's word.
+- **Row mark (user's choice A):** `RowView.mine` (self or own party) gives Live rows a 3px red left edge and a light red tint; Glance gives the same rows its own-row tint and border.
+- **Next:** regenerated references + installer for mark A, then the user's Windows test. No merge without the user's word.
 
 ## Review fixes, UI part - 2026-12-08
 

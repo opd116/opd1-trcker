@@ -14,7 +14,8 @@ Read `AGENTS.md`, `CLAUDE.md`, then the relevant user requirements and decisions
 - **Tests changed on purpose:** the own-page test now expects no sync; dodge name tests expect no new name-service ask; the new-match reset test became match-end, dodge and new-match-from-menus tests. New tests for every change above.
 - **Verification (local):** cargo fmt / clippy / workspace tests green (opd1-trcker lib 692); `ui` check, Vitest 724, Playwright 375 passed / 37 visual skipped; build clean. Rules review: two follow-ups fixed (party member's last-5 K/D shown; new-match reset test).
 - **Row mark (user's choice A):** `RowView.mine` (self or own party) gives Live rows a 3px red left edge and a light red tint; Glance gives the same rows its own-row tint and border.
-- **Next:** regenerated references + installer for mark A, then the user's Windows test. No merge without the user's word.
+- **Done:** references regenerated (`173383b`), installer run `49658314654` green; the user wrote «ادمج» (2026-12-15) and PR 26 was merged into main after PR 25, CI green on the exact head, rules review clean (one low note: the red row mark has no tooltip, like the own-row mark before it).
+- **Next:** the user's Windows test of a main installer: the profile lock and `Show last 20 matches stats`, lock reset after the match or a dodge, party rows' red mark (Live and Glance), party profiles on last 5 with K/D and HS%.
 
 ## Review fixes merged - 2026-12-15
 

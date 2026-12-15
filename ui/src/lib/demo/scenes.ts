@@ -568,7 +568,7 @@ export function failNow(cmd: "details" | "match" | "collection" | "more"): boole
  * player who is hidden on that live screen follows the card (R93). Always a copy: the answer is the caller's
  * to mutate.
  */
-export async function resolveDetails(scene: string | null, puuid: string, sync = true): Promise<PlayerDetails> {
+export async function resolveDetails(scene: string | null, puuid: string, sync = true, unlocked = false): Promise<PlayerDetails> {
   if (failNow("details")) throw new Error("demo: player_details failed");
   const s = sceneOf(scene);
   const own = s?.details?.[puuid];
@@ -581,7 +581,7 @@ export async function resolveDetails(scene: string | null, puuid: string, sync =
   // R222, as Rust's `profile_scope`: a Live open (no sync) of another player before their last 20, or a party member
   // from anywhere, is the player's last 5 with no hero K/D or HS%.
   const party = d.card.isSelfParty && !d.card.isSelf;
-  const live5 = !sync && !d.card.isSelf && (await import("./moreInfo")).demoMoreInfo()[puuid]?.state !== "done";
+  const live5 = !sync && !d.card.isSelf && !unlocked;
   // A party member keeps their last-5 K/D and HS% (no lock); the demo reuses the card's numbers.
   return party ? { ...last5(d), heroKd: d.heroKd, heroHs: d.heroHs, heroMatches: 5 } : live5 ? last5(d) : d;
 }

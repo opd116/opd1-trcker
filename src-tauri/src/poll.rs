@@ -1310,7 +1310,9 @@ impl Poller {
         // roster install reads the stored rows again, so the card shows the
         // name it already had instead of a loading skeleton until the fresh
         // lookup answers.
-        if t.reset_synced {
+        // A dodge resets nothing but still rereads the stored rows (a DB read,
+        // no request): a name the DB learned in Agent Select reaches the card.
+        if t.reset_synced || next == Stage::Menus {
             self.reload_roster_rows = true;
         }
         // R189: the user's own match just ended (In Game to the Lobby, or the
@@ -4459,6 +4461,58 @@ mod tests {
         *presence.lock().unwrap() = ("MENUS".into(), "unrated".into());
         poller.presence_tick(&h.session).await.unwrap();
         assert!(!asked(&h.st), "the match ended");
+    }
+
+    #[tokio::test]
+    async fn a_dodge_back_to_the_lobby_does_not_sync_the_party_again() {
+        // Approved 2026-12-15: Agent Select back to the menus with no match
+        // played changes nobody's data, so the party is not asked again.
+        // A match that ended still resets (the next test below).
+        let h = harness().await;
+        let comp = format!("/mmr/v1/players/{ME}/competitiveupdates");
+        let comp_calls =
+            |reqs: Vec<wiremock::Request>| reqs.iter().filter(|r| r.url.path() == comp).count();
+        let mut poller = Poller::new(h.st.clone());
+        poller.stage = Stage::Menus;
+        synced_lobby(&h);
+        lock(&h.st.live).synced.insert("mate".into());
+        poller
+            .change_stage(&h.session, Stage::Pregame, None)
+            .await
+            .unwrap();
+        let before = comp_calls(requests(&h.server).await);
+        poller
+            .change_stage(&h.session, Stage::Menus, None)
+            .await
+            .unwrap();
+        sleep(Duration::from_millis(300)).await;
+        {
+            let live = lock(&h.st.live);
+            assert!(live.synced.contains(ME), "the user stays synced");
+            assert!(live.synced.contains("mate"), "the party stays synced");
+        }
+        assert_eq!(comp_calls(requests(&h.server).await), before, "no re-sync");
+
+        // A finished match is different: back in the lobby, all is stale.
+        poller
+            .change_stage(&h.session, Stage::Pregame, None)
+            .await
+            .unwrap();
+        poller
+            .change_stage(&h.session, Stage::Ingame, None)
+            .await
+            .unwrap();
+        poller.stop_worker();
+        lock(&h.st.live).synced.insert("mate".into());
+        poller
+            .change_stage(&h.session, Stage::Menus, None)
+            .await
+            .unwrap();
+        poller.stop_worker();
+        assert!(
+            !lock(&h.st.live).synced.contains("mate"),
+            "reset after a match"
+        );
     }
 
     #[tokio::test]

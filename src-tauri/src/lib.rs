@@ -12,7 +12,9 @@
 //! - `my_stats` — My Stats' DB-only computation and its `"mystats"` push
 //! - `imgproto` — the `img` URI scheme
 //! - `commands` — IPC commands
+//! - `startup_notice` — the native message when setup fails (R221)
 //! - `v2` — the redesign's commands, one file per area (R189)
+//! - `single_instance` — one running copy; a later launch shows it (review H1)
 
 mod commands;
 mod details;
@@ -26,10 +28,14 @@ mod pipeline_tests;
 mod poll;
 mod rank_retry;
 mod roster;
+mod single_instance;
 mod state;
 mod store;
 mod sync;
 mod v2;
+
+// R221: the native message when setup fails.
+mod startup_notice;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -63,7 +69,8 @@ fn build_state(
 ) -> Result<Arc<AppState>, Box<dyn std::error::Error>> {
     let db_dir: PathBuf = data_dir.join("data");
     std::fs::create_dir_all(&db_dir)?;
-    let conn = open_db(&db_dir.join("opd1.sqlite"))?;
+    let conn = open_db(&db_dir.join("opd1.sqlite"))
+        .map_err(|e| startup_notice::DbOpenFailed(e.to_string()))?;
     let repo = Repo::new(conn);
     let self_puuid = repo.get_state(SELF_PUUID_KEY)?;
 
@@ -92,19 +99,42 @@ fn build_state(
 /// and the log lives only in memory, so Ctrl+Shift+L can never copy it. The
 /// log is written to `startup-error.log` in the app data folder first
 /// (`%APPDATA%\com.opd1.trcker`, until the next reinstall clears it), so the user can send it.
+/// R221: then a native message box says so (`startup_notice`); `db` when the
+/// DB could not be opened.
 fn startup_failed(app: &tauri::App, e: &dyn std::fmt::Display) {
+    report_startup_failure(app, e, false);
+}
+
+/// [`startup_failed`], with `db` saying the DB could not be opened.
+fn report_startup_failure(app: &tauri::App, e: &dyn std::fmt::Display, db: bool) {
     log::error!("setup failed: {e}");
-    let Ok(dir) = app.path().app_data_dir() else {
-        return;
-    };
-    let _ = std::fs::create_dir_all(&dir);
-    let _ = std::fs::write(dir.join("startup-error.log"), logbuf::snapshot());
+    let log = app.path().app_data_dir().ok().and_then(|dir| {
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("startup-error.log");
+        std::fs::write(&path, logbuf::snapshot()).ok().map(|_| path)
+    });
+    startup_notice::show(&startup_notice::message(db, log.as_deref()));
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     logbuf::init();
     log::info!("OPD1 TRCKER {} starting", env!("CARGO_PKG_VERSION"));
+
+    // Review H1: a copy is already running (in the tray after autostart, most
+    // often): it shows its window, and this launch ends before it builds
+    // anything (no second poll loop, worker, tray icon or DB writer).
+    let primary = match single_instance::claim(single_instance::EVENT_NAME) {
+        single_instance::Launch::First(primary) => primary,
+        single_instance::Launch::Second(running) => {
+            let minimized = std::env::args().any(|a| a == v2::window::MINIMIZED_ARG);
+            if single_instance::second_launch(minimized) == single_instance::SecondLaunch::ShowFirst
+            {
+                running.show_first();
+            }
+            return;
+        }
+    };
 
     tauri::Builder::default()
         // R189: saved-player toasts (`v2::window::notify_saved_player`).
@@ -162,11 +192,16 @@ pub fn run() {
         ])
         .setup(|app| {
             let started = std::time::Instant::now();
-            let st = init_state(app).inspect_err(|e| startup_failed(app, e))?;
+            let st = init_state(app).inspect_err(|e| {
+                report_startup_failure(app, e, e.is::<startup_notice::DbOpenFailed>())
+            })?;
             log::info!("setup: state ready in {} ms", started.elapsed().as_millis());
             app.manage(st.clone());
             // R189: autostart plugin, tray, stored window settings, `--minimized`.
             v2::window::setup(app, &st).inspect_err(|e| startup_failed(app, e))?;
+            // Review H1: a later launch of the app shows this window.
+            let shown = app.handle().clone();
+            primary.on_show(move || v2::window::show_main(&shown));
             // R189: "Saved player in my match" — the poll loop decides when
             // (once per player per match, `savedAlert` on); the toast reads
             // the `sound` setting when it fires. A weak handle, so the hook
@@ -296,5 +331,34 @@ mod startup_tests {
         assert_eq!(lock(&st.live).self_puuid, None);
         assert!(st.live_state().players.is_empty());
         assert!(my_stats::compute(&st).await.unwrap().is_none());
+    }
+
+    #[test]
+    fn a_db_from_a_newer_build_fails_startup_as_a_db_failure_and_is_left_alone() {
+        // R221 (review S2/L10): the refusal is unchanged (no migration, no
+        // repair), and it is told apart from other setup errors so the
+        // message box can say what happened.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("data").join("opd1.sqlite");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        rusqlite::Connection::open(&path)
+            .unwrap()
+            .pragma_update(None, "user_version", 99)
+            .unwrap();
+
+        let err = build_state(Box::new(Quiet), dir.path(), &dir.path().join("cache"))
+            .err()
+            .expect("a newer schema is refused");
+
+        assert!(err.is::<startup_notice::DbOpenFailed>(), "{err}");
+        assert!(
+            err.to_string().contains("unsupported schema version 99"),
+            "{err}"
+        );
+        let version: i64 = rusqlite::Connection::open(&path)
+            .unwrap()
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(version, 99, "the file is not touched");
     }
 }

@@ -82,9 +82,10 @@ describe("names (hidden-name rules)", () => {
     expect(v).toMatchObject({ style: "visible", text: "Nova", tag: "#3341", tip: { text: "Nova#3341", overflowOnly: true } });
   });
 
-  it("hidden player before the lock, the agent name after it; never a tag", () => {
-    expect(nameView({ kind: "hiddenPlayer" }, META)).toMatchObject({ style: "hidden", text: "Hidden player", tag: "" });
-    expect(nameView({ kind: "hiddenAgent", agentId: "sova" }, META)).toMatchObject({ style: "hidden", text: "Sova", tag: "" });
+  it("hidden player before the lock, the agent name after it; never a tag; tooltip Hidden name (R221)", () => {
+    expect(nameView({ kind: "hiddenPlayer" }, META)).toMatchObject({ style: "hidden", text: "Hidden Player", tag: "", tip: "Hidden name" });
+    expect(nameView({ kind: "hiddenAgent", agentId: "sova" }, META)).toMatchObject({ style: "hidden", text: "Sova", tag: "", tip: "Hidden name" });
+    expect(nameView({ kind: "hiddenAgent", agentId: "unknown-agent" }, META)).toMatchObject({ text: "Hidden Player" });
   });
 
   it("remembered: the tooltip names the source, the map and the date; the full Riot ID joins it when cut", () => {

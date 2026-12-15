@@ -47,7 +47,8 @@ export interface NameView {
 /**
  * A live player's name the way the v2 row draws it: a visible Riot ID (tooltip only when the name is cut off), a
  * remembered name (dotted underline; the tooltip names where it came from, R145), or a hidden one in italic:
- * `Hidden player` before the lock, the agent's name after it. Missing → "—"; absent → loading.
+ * `Hidden Player` before the lock, the agent's name after it, tooltip `Hidden name` (R221, the profile's words).
+ * Missing → "—"; absent → loading.
  */
 export function nameView(n: DisplayName | null | undefined, meta: Meta | null): NameView {
   if (n === undefined) return { style: "loading", text: "", tag: "", tip: "" };
@@ -58,9 +59,9 @@ export function nameView(n: DisplayName | null | undefined, meta: Meta | null): 
     case "remembered":
       return { style: "remembered", text: n.name, tag: `#${n.tag}`, tip: { text: nameTip(n, meta), ifCut: `${n.name}#${n.tag}` } };
     case "hiddenPlayer":
-      return { style: "hidden", text: "Hidden player", tag: "", tip: "This player hides their name" };
+      return { style: "hidden", text: "Hidden Player", tag: "", tip: "Hidden name" };
     case "hiddenAgent":
-      return { style: "hidden", text: agentName(meta, n.agentId) ?? "Hidden player", tag: "", tip: "This player hides their name" };
+      return { style: "hidden", text: agentName(meta, n.agentId) ?? "Hidden Player", tag: "", tip: "Hidden name" };
   }
 }
 

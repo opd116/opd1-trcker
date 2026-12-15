@@ -117,7 +117,7 @@ for (const b of BASELINES) {
       expect((await canvas.textContent())?.trim().length, "the ASCII drawing must not be blank").toBeGreaterThan(0);
     }
     if (b.name === "profile-hidden") {
-      await expect(page.getByRole("dialog")).toHaveAttribute("aria-label", "Hidden player profile");
+      await expect(page.getByRole("dialog")).toHaveAttribute("aria-label", "Hidden Player profile");
       await expect(page.getByRole("region", { name: "Encounters", exact: true })).toHaveCount(0);
       await expect(page.getByRole("region", { name: "Recent matches", exact: true }).locator(".row")).toHaveCount(6);
     }

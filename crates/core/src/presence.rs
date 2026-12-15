@@ -57,6 +57,32 @@ fn non_empty(s: Option<&str>) -> Option<String> {
     s.filter(|s| !s.is_empty()).map(str::to_string)
 }
 
+/// Review 2026-12 H2: whether the user's own presence `private` blob shows,
+/// for sure, that no match is running: `sessionLoopState` `MENUS`, or the
+/// Range (`INGAME` with the Range's provisioning flow or map, no match). A
+/// blob that does not decode, a missing or unknown loop state, Agent Select
+/// and a real match are all `false`. [`decode_presence`] reads the first
+/// two as the menus for the view; the names fill needs a proof (R150).
+pub fn surely_between_matches(private_b64: &str) -> bool {
+    let Some(obj) = BASE64
+        .decode(private_b64)
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+    else {
+        return false;
+    };
+    let Some(obj) = obj.as_object() else {
+        return false;
+    };
+    let state = str_field(obj, "sessionLoopState")
+        .or_else(|| nested_str_field(obj, "matchPresenceData", "sessionLoopState"));
+    match state {
+        Some("MENUS") => true,
+        Some("INGAME") => decode_presence(private_b64).is_some_and(|p| p.stage == Stage::Menus),
+        _ => false,
+    }
+}
+
 /// Decodes the local player's own presence `private` blob.
 ///
 /// Returns `None` only when `private_b64` is not valid base64, or the

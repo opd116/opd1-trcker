@@ -27,8 +27,14 @@ const MIGRATIONS: &[&str] = &[
 /// schema version, sets its pragmas, and applies any migrations from
 /// [`MIGRATIONS`] not yet applied — idempotent on reopen, since a connection
 /// whose `user_version` already matches `MIGRATIONS.len()` runs no SQL at all.
+/// How long a write waits for another connection's transaction before it
+/// fails with `DatabaseBusy` (review 2026-12 L9: set here, not left to
+/// rusqlite's own default, which was the same 5 s).
+pub const BUSY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
 pub fn open_db(path: &Path) -> Result<Connection> {
     let conn = Connection::open(path)?;
+    conn.busy_timeout(BUSY_TIMEOUT)?;
 
     let current_version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     let target_version = MIGRATIONS.len() as i64;

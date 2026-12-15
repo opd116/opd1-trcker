@@ -16,7 +16,7 @@
 //! Whether each query is index-backed is `tests/db.rs`' job (`EXPLAIN QUERY
 //! PLAN` on the schema alone); this file measures what that costs, and
 //! re-checks every one of those plans on the analyzed scale database (the
-//! statistics a full `ANALYZE` writes, like the ones the app's `PRAGMA optimize` will write, must not change a plan).
+//! statistics a full `ANALYZE` writes, which the app does not run today (it never calls `PRAGMA optimize`: the plans are pinned by indexes and `CROSS JOIN`), must not change a plan if it ever does).
 
 #[path = "common/scale.rs"]
 mod scale;

@@ -241,3 +241,39 @@ fn a_blank_ci_line_is_skipped_and_the_first_usable_one_wins() {
     assert_eq!(parse_client_version(log).as_deref(), Some("release-a"));
     assert_eq!(parse_client_version("CI server version: \n"), None);
 }
+
+#[test]
+fn only_the_menus_and_the_range_are_surely_between_matches() {
+    // Review 2026-12 H2: the names fill sends only on a proof that no match
+    // runs. The view reads a missing or unknown loop state as the menus; the
+    // fill does not.
+    use opd1_core::presence::surely_between_matches;
+    let blob = |v: serde_json::Value| BASE64.encode(v.to_string());
+    assert!(surely_between_matches(&blob(
+        serde_json::json!({"sessionLoopState": "MENUS"})
+    )));
+    assert!(surely_between_matches(&blob(serde_json::json!({
+        "matchPresenceData": {"sessionLoopState": "MENUS"}
+    }))));
+    assert!(
+        surely_between_matches(&blob(serde_json::json!({
+            "sessionLoopState": "INGAME", "provisioningFlow": "ShootingRange"
+        }))),
+        "the Range is no match"
+    );
+    for state in ["PREGAME", "INGAME", "", "SOMETHING_NEW"] {
+        assert!(
+            !surely_between_matches(&blob(serde_json::json!({"sessionLoopState": state}))),
+            "{state:?}"
+        );
+    }
+    assert!(
+        !surely_between_matches(&blob(serde_json::json!({}))),
+        "no state"
+    );
+    assert!(!surely_between_matches("not-valid-base64!!!"));
+    assert!(
+        !surely_between_matches(&BASE64.encode("[1]")),
+        "not an object"
+    );
+}

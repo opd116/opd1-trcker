@@ -1,4 +1,4 @@
-# Current handoff — 2026-12-08
+# Current handoff — 2026-12-11
 
 ## Read first
 
@@ -11,6 +11,33 @@ Read `AGENTS.md`, `CLAUDE.md`, then the relevant user requirements and decisions
 - **Left to the backend thread (their code is Rust):** M5 (names after a request whose drawer closed, `commands.rs`), L1/L5 (R216 state resets, `poll.rs`), L2 (party colours, `crates/core/src/party.rs` / `state.rs`), L6 (drawer rebuilt every 3 s, `poll.rs` / `details.rs`), L3, L4. S7 (`Hidden player` wording) stays a suggestion.
 - **No visual change:** no Compact reference shows a `seen` name in the profile, so the references are untouched.
 - **Verification (local, Linux):** svelte-check 0/0; Vitest 722 passed; Playwright 375 passed / 37 skipped (visual, CI-only); UI build within budget.
+
+## Review fixes, Rust backend - 2026-12-08
+
+- **User request:** Step 2 of the 2026-12-08 run plan: fix the findings of `docs/review-2026-12.md` (PR 21) whose code is in `src-tauri/` and `crates/`, test first. Branch `claude/project-thread-i4t2lh`; the UI thread (PR 22) took L8 and L13.
+- **Fixed (each with a test that failed before):**
+  - **H1** one running copy: `src-tauri/src/single_instance.rs`, a named Windows event (`Local\OPD1-TRCKER-show-window`) through `windows-sys` 0.61 (already in the lock through tokio/mio; feature flags only, no new crate). A later launch shows and focuses the tray window and exits before building anything; a `--minimized` (Run key) launch exits quietly. Its real test (`a_second_claim_finds_the_first…`) is `cfg(windows)`: it runs in the installer job's Windows tests.
+  - **H2** names fill: `RiotSession::names_gated` runs the caller's check right before every send (first, 429 resend, 5xx retry, after any hold/token wait; `RiotError::NotSent`). The fill's check is `presence::surely_between_matches` (MENUS or the Range only). **Changed on purpose:** a failed presence read or an unknown loop state now sends nothing (it used to send); the asks stay and the fill stands down 3 s. The pipeline harness now serves a default MENUS presence (lowest priority).
+  - **M1** the post-match follow-up never runs while the stage is Closed; the "VALORANT not running" verdict and an account switch end it. **M2/L5** `poll.rs` `DroppedMatch`: a drop in a match is remembered; the first presence after the reconnect decides (same match goes on; menus = that match ended: recap, follow-up, names fill, backfill; a match after a drop between matches resets R216).
+  - **M3** the follow-up re-syncs only the user until the match lands, then the party once (plus one landing-only check after the fifth re-sync). **M4** a match-details 404 is skipped by background syncs for 10 min (`DETAILS_404_PAUSE`); an opened scoreboard still asks. **M5** a request that ends with its drawer closed builds the page from the DB once and queues its names.
+  - **L1** a Range seen only through core-game keeps `in_match` false, the last match end and the R216 states. **L2** party colours kept per match (`party::keep_party_colors`, `LiveModel::party_colors`). **L3** a needed rank refresh that fails makes the sync `Failed`. **L4** a request waits (≤30 s) while the live worker still has cards to sync. **L6** an open drawer is not rebuilt for an unchanged roster. **L7** the Deathmatch match-id lookup backs off 4 s → 60 s. **L9** `open_db` sets its 5 s busy timeout itself (`db::BUSY_TIMEOUT`). **L12** comments no longer promise a `PRAGMA optimize`.
+- **Not done:** L1's Deathmatch sub-case (Range with `deathmatch` selected and a presence without the Range fields: needs one extra core-game call per Deathmatch; rare, real presences carry the fields). L10 (a native startup error message: UI, suggestion S2). L11 (per-tick presence decode, lockfile read per call, raw-capture memory: small, a refactor; suggestion).
+- **Verification (local, Linux):** cargo fmt / clippy `-D warnings` / test workspace green (opd1-trcker lib 680). Rules review: two follow-ups (M3 last attempt, M4 scoreboard), both fixed with tests.
+- **Next:** CI on the exact head and the Windows test run (H1's test); the combined installer of Step 3; the user's Windows check: opening the app again while it sits in the tray shows the same window (no second tray icon), recap after a client restart at match end, party colours steady.
+
+## Approved suggestions 1, 5, 6 (R221) - 2026-12-11
+
+- **User request:** of the 2026-12 review deck, suggestions 1, 5 and 6 are approved (2, 3, 4, 7, 8 are explained again in their own thread, not done here).
+- **Done (branch `claude/project-thread-27odnw`, from `main` bb914b0):**
+  - 1: `src-tauri/src/startup_notice.rs`, `lib.rs` `startup_failed`: a setup failure writes `startup-error.log` and then shows a native message box (user32 `MessageBoxW`, declared directly: no new crate, no Cargo change). `build_state` wraps the `open_db` error in `DbOpenFailed`, so a DB that cannot be opened gets its own text. The refusal itself is unchanged.
+  - 5: `details::offscreen_card`: a `seen_hidden` player off screen shows, between matches, `PlayerDb::remembered` (best of any source) plainly; with no name, the card rule; during a match, the old remembered rule. `refresh_open_after_live_change` rebuilds an open profile of such a player when the stage flips what its header shows.
+  - 6: `ui/src/lib/livev2.ts` `nameView`: `Hidden Player`, tip `Hidden name`; the drawer's aria label `Hidden Player profile`.
+- **Tests first:** new `an_open_profile_of_a_hidden_player_turns_plain_when_the_match_ends`, `a_db_from_a_newer_build_fails_startup_as_a_db_failure_and_is_left_alone`, `startup_notice` units; the dodge test (renamed `..._shows_the_known_name_between_matches`) and `details_asks_for_a_hero_who_was_hidden_earlier_this_run` now expect the plain name between matches and still check the remembered style during a match. Each failed before its fix.
+- **Overlap with open PRs:** PR 23 also edits `lib.rs` (single instance, in `run()`), `details.rs` (`build`), `state.rs` and `names_fill.rs`, and PR 22 edits `ProfileDrawer.svelte`; the hunks here are elsewhere in those files. Nothing here depends on them.
+- **CI:** the baselines job (run 48799662903) re-rendered the references; only `live-pregame` (both sizes) really changed (`Hidden player` → `Hidden Player`, 68 px), the other seven differ by encoder noise (at most 12 single anti-aliased pixels at portrait frame edges). Run 48800478399 on `951db28`: checks green and the Windows installer built (artifact `OPD1-TRCKER-0.4.0-setup`). PR #24.
+- **Rules review:** no violations; its one lightness note (an open profile with no known name rebuilt on every roster apply) is fixed in `a818752`.
+- **Pre-merge review (2026-12-15):** a second rules review found one gap: a Deathmatch starts and ends with no roster change (R41), so an open profile of a once-hidden player kept its header style through it. `details::refresh_open_if_header_flips`, called at the end of every presence tick (`poll.rs`), rebuilds it only when the header flips (new test `an_open_once_hidden_profile_follows_a_deathmatch_with_no_roster_change`, failed to compile before the fix and passes after).
+- **Merge:** the user wrote «ادمج» for PR 24 without a Windows test (2026-12-15); merged with a merge commit once CI was green on the final head.
 
 ## Security update (R220) - 2026-12-08
 

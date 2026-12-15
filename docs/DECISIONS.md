@@ -1591,6 +1591,15 @@ Every ruling made while building OPD1 TRCKER, in number order (R1 to R176). Each
 - **Why:** the user's plan (2026-12-08), Thread A, with a one-time authorization to self-merge this pull request with a merge commit once the checks, CI, a clean Audit and the rules review hold.
 - **Status:** active.
 
+### R221 - Approved review suggestions 1, 5 and 6 (2026-12-11)
+
+- **What (suggestion 1, review S2/L10):** a setup failure shows a native Windows message box before the app ends (`src-tauri/src/startup_notice.rs`, `MessageBoxW` from user32, no new crate). A DB that cannot be opened (a newer or damaged schema) gets its own text: what happened, install the newest version, nothing was deleted; every message names `startup-error.log`. The refusal itself is unchanged (no migration, repair or deletion, R89).
+- **What (suggestion 5, review S6):** a player whose card showed them hidden (`seen_hidden`) and who is now off the live screen shows, **between matches**, the best name the DB knows from any source (R145) in the plain style in their profile header, as History and Saved do; with no name known, the card rule (Hidden Player / the agent). While a match is running the old rule holds (the remembered style), and nothing about requests changes (R150). An open profile is rebuilt when the stage flips what its header shows.
+- **What (suggestion 6, review S7):** Live and Glance write `Hidden Player` with the tooltip `Hidden name`, the profile's and CLAUDE.md's words (was `Hidden player` / `This player hides their name`).
+- **Why:** the user approved suggestions 1, 5 and 6 of the 2026-12 review deck (2026-12-11). Supersedes, for the off-screen profile header between matches, the older rule that it keeps the card's remembered style.
+- **Cost:** a wrong call on 5 would show a plain name the user thinks should look remembered; a one-line change in `details::offscreen_card`.
+- **Status:** active.
+
 ## User decisions index
 
 Each row is a dated block of `docs/requirements-raw.md`, in file order. That file is the source of truth for the user's wishes; never reword it, only append supersession markers.
@@ -1621,3 +1630,4 @@ Each row is a dated block of `docs/requirements-raw.md`, in file order. That fil
 | 2026-12-08 | `2026-12-08 — تحسينات وتخفيف بدون رجوع للمستخدم (R219)` | Keep improving, fixing and testing on your own, lighter on performance; decide by yourself (R219). |
 | 2026-12-08 | `2026-12-08 — دورتين زيادة (R216 ينبني)` | Two more rounds of improvements and fixes on Claude's own judgment; the deferred `Request more information` button is built in the first (R216 active). |
 | 2026-12-08 | `2026-12-08 — تحديث أمني للمكتبات (R220)` | Security update of the Rust crates (rusqlite 0.41 / SQLite 3.54.1, cookie, url, rustix, tokio, serde_json); one-time self-merge authorization for that PR (R220). |
+| 2026-12-11 | `2026-12-11 — موافقة على اقتراحات 1 و5 و6 من مراجعة ديسمبر (R221)` | Approved: a Windows message when the app can't start or open its data; after the match the profile header shows a once-hidden player's known name plainly; Live/Glance say `Hidden Player` with tip `Hidden name` (R221). |

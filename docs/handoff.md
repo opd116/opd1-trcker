@@ -1,4 +1,4 @@
-# Current handoff — 2026-12-11
+# Current handoff — 2026-12-15
 
 ## Read first
 
@@ -24,6 +24,17 @@ Read `AGENTS.md`, `CLAUDE.md`, then the relevant user requirements and decisions
 - **Left to the backend thread (their code is Rust):** M5 (names after a request whose drawer closed, `commands.rs`), L1/L5 (R216 state resets, `poll.rs`), L2 (party colours, `crates/core/src/party.rs` / `state.rs`), L6 (drawer rebuilt every 3 s, `poll.rs` / `details.rs`), L3, L4. S7 (`Hidden player` wording) stays a suggestion.
 - **No visual change:** no Compact reference shows a `seen` name in the profile, so the references are untouched.
 - **Verification (local, Linux):** svelte-check 0/0; Vitest 722 passed; Playwright 375 passed / 37 skipped (visual, CI-only); UI build within budget.
+## Profile stats lock (R222) and 3 request fixes - 2026-12-15
+
+- **User request:** the R216 button looked useless (2026-12-09); the user's plan (2026-12-15): Live row stays last 5; profile from Live shows the last 5 with K/D and HS% hidden under a lock (`Show last 20 matches stats`, current act's 20); lock resets when the match ends or on a dodge; party members last 5, no lock; own page act 20 without syncing on open; Average ACS removed; a mark for the user's and party's rows (two designs sent, waiting for the choice). Also approved: 3 request fixes. R223: suggestions 2, 3, 4, 7, 8 cancelled for good.
+- **Branch:** `claude/project-thread-5ynjgq` (from `claude/project-thread-q6ch15` = PR 22 + PR 23, with main merged in).
+- **Rust:** `PlayerDetails.scope` (`last5` | `act20`), `AppState::profile_scope` / `note_details_open` / `is_self_party_member`; `details::build` and `v2/profile.rs` build recent, teammates, maps and hero stats from the scope (`store::last_comp_maps`, `last_hero_stats`, `mystats::maps_table`); a done request rebuilds the open page; `poll.rs` resets the requests at match end, on a dodge and at a new match; the own page never syncs on open.
+- **Request fixes:** a dodge (Pregame -> Menus) no longer resets the synced set (rows are still reread from the DB); a failed History/Saved profile sync backs off 15 s doubling to 2 min (`note_details_sync_failed`); the post-match follow-up with an unknown queue ends once the match is stored as non-competitive (`match_landed(.., None)`).
+- **UI:** `RankCard` draws locked K/D and HS% as blurred stand-ins; the drawer's lock strip (text + button, busy / failed / retry states from `moreButton`); no Avg ACS; DEV demo answers the scope (new scene `ingame-myparty`).
+- **Tests changed on purpose:** the own-page test now expects no sync; dodge name tests expect no new name-service ask; the new-match reset test became match-end, dodge and new-match-from-menus tests. New tests for every change above.
+- **Verification (local):** cargo fmt / clippy / workspace tests green (opd1-trcker lib 692); `ui` check, Vitest 724, Playwright 375 passed / 37 visual skipped; build clean. Rules review: two follow-ups fixed (party member's last-5 K/D shown; new-match reset test).
+- **Next:** the user picks the party mark (A: red edge + tint, B: red frame + red name; shots in `/mnt/project-files/shots-2026-12-15-lock/`), then build it, regenerate references, installer, Windows test. No merge without the user's word.
+
 ## Approved suggestions 1, 5, 6 (R221) - 2026-12-11
 
 - **User request:** of the 2026-12 review deck, suggestions 1, 5 and 6 are approved (2, 3, 4, 7, 8 are explained again in their own thread, not done here).

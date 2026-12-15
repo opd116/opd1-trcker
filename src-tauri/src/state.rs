@@ -27,7 +27,7 @@ use opd1_core::model::{
     build_card, shown_agent, BuildCardInput, Field, Identity, LiveState, MatchDetailsView,
     MmrInput, MyStats, PartyMark, PlayerCard, PlayerDetails, Team,
 };
-use opd1_core::party::detect_parties;
+use opd1_core::party::{detect_parties, keep_party_colors};
 use opd1_core::presence::Stage;
 use opd1_core::stats::Act;
 use opd1_core::wire::{AppStatus, MoreInfoMap, PlayerMarks, Settings};
@@ -648,11 +648,17 @@ pub struct LiveModel {
     /// ([`AppState::publish`]): an act change is told by it, not by a table
     /// that may already have switched before the change was looked at.
     pub(crate) built_act_id: Option<String>,
+    /// Review L2: each marked player's party colour in this match, so a group
+    /// keeps its colour when another forms later ([`keep_party_colors`]).
+    /// Cleared outside Agent Select and In Game. A lock of its own because
+    /// the marks are computed in `&self` builds.
+    party_colors: Mutex<HashMap<String, u8>>,
 }
 
 impl LiveModel {
     pub fn new(self_puuid: Option<String>) -> Self {
         Self {
+            party_colors: Mutex::new(HashMap::new()),
             stage: Stage::Closed,
             in_match: false,
             map_path: None,
@@ -793,6 +799,7 @@ impl LiveModel {
     /// mark appears on the publish after their sync.
     pub fn party_marks(&self) -> HashMap<String, PartyMark> {
         if !matches!(self.stage, Stage::Pregame | Stage::Ingame) {
+            lock(&self.party_colors).clear();
             return HashMap::new();
         }
         let self_id = self.self_id();
@@ -815,7 +822,8 @@ impl LiveModel {
             .filter(|s| s.roster.is_self_party || s.roster.puuid == self_id)
             .map(|s| s.roster.puuid.clone())
             .collect();
-        detect_parties(&players, &recent, &self_party)
+        let marks = detect_parties(&players, &recent, &self_party);
+        keep_party_colors(marks, &mut lock(&self.party_colors))
     }
 
     /// One card. `party` is this player's mark from [`Self::party_marks`]
@@ -1694,7 +1702,7 @@ impl LiveModel {
         self.worker_id = None;
     }
 
-    #[cfg(test)]
+    /// The live sync worker holds its claim (review L4: a request waits).
     pub fn worker_running(&self) -> bool {
         self.worker_id.is_some()
     }
@@ -1961,7 +1969,13 @@ impl CarriedHolds {
     }
 }
 
+/// Review M4: how long a match-details 404 keeps a sync from asking again.
+pub const DETAILS_404_PAUSE: Duration = Duration::from_secs(10 * 60);
+
 pub struct AppState {
+    /// Tests only: how many Player Details builds ran (review L6).
+    #[cfg(test)]
+    pub(crate) details_builds: std::sync::atomic::AtomicUsize,
     sink: Box<dyn EventSink>,
     repo: Arc<Mutex<Repo>>,
     pub assets: Arc<AssetCache>,
@@ -2002,10 +2016,11 @@ pub struct AppState {
     /// want the same match at once, and it is downloaded once.
     details_inflight: Mutex<HashMap<String, tokio::sync::watch::Sender<()>>>,
     /// R165: match ids Riot answered 404 for (`sync::fetch_missing_details_full`
-    /// records them). Read only by the waiter recheck there: a task that waited
-    /// on another's download of such an id does not count it as missing.
-    /// Bounded; it does not stop a later sync from asking for the id again.
-    details_404: Mutex<HashSet<String>>,
+    /// records them). Read by the waiter recheck there (a task that waited
+    /// on another's download of such an id does not count it as missing).
+    /// Bounded. Review M4: a later sync skips the id for
+    /// [`DETAILS_404_PAUSE`] ([`AppState::details_404_recent`]).
+    details_404: Mutex<HashMap<String, Instant>>,
     /// The Match Details the UI has open, if any (R150): replaced by the next
     /// `match_details` call, dropped when the Player Details is opened again
     /// (Back from the match). The UI has no signal for leaving the match
@@ -2126,9 +2141,11 @@ impl AppState {
             details_rerun: Mutex::new(HashSet::new()),
             skins_inflight: Mutex::new(HashMap::new()),
             skins_tried: Mutex::new(None),
+            #[cfg(test)]
+            details_builds: std::sync::atomic::AtomicUsize::new(0),
             open_details: Mutex::new(None),
             details_inflight: Mutex::new(HashMap::new()),
-            details_404: Mutex::new(HashSet::new()),
+            details_404: Mutex::new(HashMap::new()),
             open_match: Mutex::new(None),
             details_gate: Mutex::new(OpenGate::default()),
             match_gate: Mutex::new(OpenGate::default()),
@@ -3031,12 +3048,22 @@ impl AppState {
         if set.len() >= 512 {
             set.clear();
         }
-        set.insert(match_id.to_string());
+        set.insert(match_id.to_string(), Instant::now());
     }
 
     /// R165: this match answered 404 earlier ([`Self::note_details_404`]).
     pub fn details_404(&self, match_id: &str) -> bool {
-        lock(&self.details_404).contains(match_id)
+        lock(&self.details_404).contains_key(match_id)
+    }
+
+    /// Review M4: this match answered 404 less than [`DETAILS_404_PAUSE`]
+    /// ago: a sync does not ask for it again (each Lobby return, post-match
+    /// attempt and profile sync of the player did). After the pause it is
+    /// asked once more, in case Riot's answer was a passing one.
+    pub fn details_404_recent(&self, match_id: &str) -> bool {
+        lock(&self.details_404)
+            .get(match_id)
+            .is_some_and(|at| at.elapsed() < DETAILS_404_PAUSE)
     }
 
     /// `true` once after each [`Self::queue_name_fill`]: the poll loop calls
@@ -3892,6 +3919,48 @@ mod tests {
             m.stage = stage;
             assert_eq!(marks(&m), vec![None; 5], "{stage:?}");
         }
+    }
+
+    #[test]
+    fn a_partys_colour_stays_when_another_group_forms_later() {
+        // Review L2: rows [X, A, B, Y]; {A, B} is ready first and takes
+        // colour 0. Y's history arrives later and {X, Y} forms, its first
+        // member above A: the A–B spine must keep its colour, and the new
+        // group takes the next free one. Also across Agent Select -> In Game.
+        let mut slots = vec![slot("me", false)];
+        for (p, m) in [("x", "mx"), ("a", "ma"), ("b", "ma"), ("y", "mx")] {
+            let mut s = slot(p, false);
+            s.roster.team = Team::Enemy;
+            s.db.recent = last_match(m, "Red");
+            slots.push(s);
+        }
+        let mut m = model(slots);
+        let groups = |m: &LiveModel| -> Vec<Option<u8>> {
+            m.build(&[], 0, &|_| None)
+                .players
+                .iter()
+                .map(|c| c.party.map(|p| p.group))
+                .collect()
+        };
+        for p in ["me", "x", "a", "b"] {
+            m.synced.insert(p.into());
+            m.party_ready.insert(p.into());
+        }
+        assert_eq!(groups(&m), vec![None, None, Some(0), Some(0), None]);
+        m.synced.insert("y".into());
+        m.party_ready.insert("y".into());
+        assert_eq!(
+            groups(&m),
+            vec![None, Some(1), Some(0), Some(0), Some(1)],
+            "A–B keeps colour 0"
+        );
+        m.stage = Stage::Pregame;
+        assert_eq!(groups(&m), vec![None, Some(1), Some(0), Some(0), Some(1)]);
+        // A new match (the Lobby between): numbering starts over.
+        m.stage = Stage::Menus;
+        let _ = groups(&m);
+        m.stage = Stage::Ingame;
+        assert_eq!(groups(&m), vec![None, Some(0), Some(1), Some(1), Some(0)]);
     }
 
     #[test]

@@ -30,8 +30,9 @@
 //!   a stranger's last two matches and last five competitive ones), an MMR
 //!   snapshot for the same players, and a `players` row for nearly everyone,
 //!   a tenth of them with a remembered blank name-service answer;
-//! * `ANALYZE` has run, so `sqlite_stat1` is there as it will be in the app
-//!   once `PRAGMA optimize` has run on exit.
+//! * `ANALYZE` has run, so `sqlite_stat1` is there. The app runs no
+//!   `ANALYZE` or `PRAGMA optimize` today (review 2026-12 L12); this proves
+//!   the plans hold with statistics too.
 
 #![allow(dead_code)] // each test target uses its own part of this file
 
@@ -673,7 +674,7 @@ pub fn build() -> Scale {
     }
     repo.record_name_answers(&[], &blank_asks, NOW_MS).unwrap();
     repo.set_state("self_puuid", USER).unwrap();
-    // The statistics the app's `PRAGMA optimize` will have written by then.
+    // Statistics the app does not write today: the plans must hold with them.
     repo.conn().execute_batch("ANALYZE").unwrap();
 
     let count = |sql: &str| -> i64 { repo.conn().query_row(sql, [], |r| r.get(0)).unwrap() };

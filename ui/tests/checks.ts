@@ -439,7 +439,7 @@ async function checkRowBoxes(page: Page): Promise<string[]> {
 /**
  * Hidden-name integrity (R96, a regression check): with `real` the fixture names a scene hides, nothing under #app
  * (text or attributes: aria labels, tooltips, data attributes) carries any of them, and no name drawn in the hidden
- * style (the italic agent name / `Hidden player`) has a `#tag` beside it.
+ * style (the italic agent name / `Hidden Player`) has a `#tag` beside it.
  */
 export async function checkHiddenIntegrity(page: Page, real: string[]): Promise<string[]> {
   return page.evaluate((names) => {

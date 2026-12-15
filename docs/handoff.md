@@ -1,4 +1,4 @@
-# Current handoff — 2026-12-08
+# Current handoff — 2026-12-11
 
 ## Read first
 
@@ -16,6 +16,20 @@ Read `AGENTS.md`, `CLAUDE.md`, then the relevant user requirements and decisions
 - **Not done:** L1's Deathmatch sub-case (Range with `deathmatch` selected and a presence without the Range fields: needs one extra core-game call per Deathmatch; rare, real presences carry the fields). L10 (a native startup error message: UI, suggestion S2). L11 (per-tick presence decode, lockfile read per call, raw-capture memory: small, a refactor; suggestion).
 - **Verification (local, Linux):** cargo fmt / clippy `-D warnings` / test workspace green (opd1-trcker lib 680). Rules review: two follow-ups (M3 last attempt, M4 scoreboard), both fixed with tests.
 - **Next:** CI on the exact head and the Windows test run (H1's test); the combined installer of Step 3; the user's Windows check: opening the app again while it sits in the tray shows the same window (no second tray icon), recap after a client restart at match end, party colours steady.
+
+## Approved suggestions 1, 5, 6 (R221) - 2026-12-11
+
+- **User request:** of the 2026-12 review deck, suggestions 1, 5 and 6 are approved (2, 3, 4, 7, 8 are explained again in their own thread, not done here).
+- **Done (branch `claude/project-thread-27odnw`, from `main` bb914b0):**
+  - 1: `src-tauri/src/startup_notice.rs`, `lib.rs` `startup_failed`: a setup failure writes `startup-error.log` and then shows a native message box (user32 `MessageBoxW`, declared directly: no new crate, no Cargo change). `build_state` wraps the `open_db` error in `DbOpenFailed`, so a DB that cannot be opened gets its own text. The refusal itself is unchanged.
+  - 5: `details::offscreen_card`: a `seen_hidden` player off screen shows, between matches, `PlayerDb::remembered` (best of any source) plainly; with no name, the card rule; during a match, the old remembered rule. `refresh_open_after_live_change` rebuilds an open profile of such a player when the stage flips what its header shows.
+  - 6: `ui/src/lib/livev2.ts` `nameView`: `Hidden Player`, tip `Hidden name`; the drawer's aria label `Hidden Player profile`.
+- **Tests first:** new `an_open_profile_of_a_hidden_player_turns_plain_when_the_match_ends`, `a_db_from_a_newer_build_fails_startup_as_a_db_failure_and_is_left_alone`, `startup_notice` units; the dodge test (renamed `..._shows_the_known_name_between_matches`) and `details_asks_for_a_hero_who_was_hidden_earlier_this_run` now expect the plain name between matches and still check the remembered style during a match. Each failed before its fix.
+- **Overlap with open PRs:** PR 23 also edits `lib.rs` (single instance, in `run()`), `details.rs` (`build`), `state.rs` and `names_fill.rs`, and PR 22 edits `ProfileDrawer.svelte`; the hunks here are elsewhere in those files. Nothing here depends on them.
+- **CI:** the baselines job (run 48799662903) re-rendered the references; only `live-pregame` (both sizes) really changed (`Hidden player` → `Hidden Player`, 68 px), the other seven differ by encoder noise (at most 12 single anti-aliased pixels at portrait frame edges). Run 48800478399 on `951db28`: checks green and the Windows installer built (artifact `OPD1-TRCKER-0.4.0-setup`). PR #24.
+- **Rules review:** no violations; its one lightness note (an open profile with no known name rebuilt on every roster apply) is fixed in `a818752`.
+- **Pre-merge review (2026-12-15):** a second rules review found one gap: a Deathmatch starts and ends with no roster change (R41), so an open profile of a once-hidden player kept its header style through it. `details::refresh_open_if_header_flips`, called at the end of every presence tick (`poll.rs`), rebuilds it only when the header flips (new test `an_open_once_hidden_profile_follows_a_deathmatch_with_no_roster_change`, failed to compile before the fix and passes after).
+- **Merge:** the user wrote «ادمج» for PR 24 without a Windows test (2026-12-15); merged with a merge commit once CI was green on the final head.
 
 ## Security update (R220) - 2026-12-08
 

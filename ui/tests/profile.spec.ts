@@ -199,7 +199,7 @@ test("the flagged smurf player shows no automated smurf decoration (R205)", asyn
 test("a hidden player: no tag, the hidden style, no name in the label", async ({ page }) => {
   await open(page, "scene=details-hidden");
   const d = dialog(page);
-  await expect(d).toHaveAttribute("aria-label", "Hidden player profile");
+  await expect(d).toHaveAttribute("aria-label", "Hidden Player profile");
   await expect(d.getByRole("region", { name: "Encounters", exact: true })).toHaveCount(0);
   await expect(d.getByRole("region", { name: "Top teammates", exact: true })).toBeVisible();
   await expect(d.locator("header").getByText(/#/)).toHaveCount(0);

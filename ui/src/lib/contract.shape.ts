@@ -62,6 +62,8 @@ export const enums = {
   smurfLevel: ["off", "cautious", "eager"],
   // R189 (backend-system): the Skins screen.
   edition: ["select", "deluxe", "premium", "exclusive", "ultra"],
+  // R222: Player Details' scope.
+  profileScope: ["last5", "act20"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type Desc = {
@@ -202,6 +204,7 @@ export const shapes = {
     heroKd: numOrNull,
     heroHs: { kinds: ["number", "null"], fraction: true },
     heroMatches: num,
+    scope: { kinds: ["string"], enum: "profileScope" },
   } satisfies ShapeOf<PlayerDetails>,
 
   ScoreRow: {

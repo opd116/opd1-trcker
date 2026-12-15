@@ -1,5 +1,5 @@
-// R216: a profile opened from Live (Glance included) asks Riot nothing by itself; its drawer offers
-// `Request more information`. A press queues the request (busy, no second press, the focus stays on the button), the
+// R216, R222: a profile opened from Live (Glance included) asks Riot nothing by itself; it shows the player's last 5
+// with K/D and HS% under a lock whose button is `Show last 20 matches stats`. A press queues the request (busy, no second press, the focus stays on the button), the
 // button goes once it is done, and the state survives a close or another player's profile. A failure waits out its
 // backoff before the button takes a press again. Opens from anywhere else, and the user's own page, show no button.
 // The DEV demo answers the request (demo/moreInfo.ts); `?fail=more:N` fails the first N, `?more=<state>` presets one.
@@ -15,7 +15,7 @@ const MARA = PUUID.mara!;
 const BACKOFF_MS = 15_000;
 
 const dialog = (page: Page) => page.getByRole("dialog");
-const more = (page: Page) => dialog(page).getByRole("button", { name: /^(Request more information|Try again)$/ });
+const more = (page: Page) => dialog(page).getByRole("button", { name: /^(Show last 20 matches stats|Try again)$/ });
 
 /** Opens `name`'s profile from their Live card, as a user would. */
 async function openFromCard(page: Page, name: string): Promise<void> {
@@ -28,7 +28,11 @@ test("from a Live card: one press runs the request, the button goes once done an
   await gotoApp(page, "/?scene=ingame");
   await openFromCard(page, "Sable");
   const b = more(page);
-  await expect(b).toHaveText("Request more information");
+  await expect(b).toHaveText("Show last 20 matches stats");
+  // R222: locked, K/D and HS% show no value, only the lock's stand-in.
+  const lockedCells = dialog(page).locator(".stat.locked");
+  await expect(lockedCells).toHaveCount(2);
+  await expect(dialog(page).getByText("K/D and Headshot % are locked")).toBeVisible();
   await expect(b).toHaveAttribute("aria-disabled", "false");
   await expect(b).toHaveAttribute("aria-busy", "false");
 
@@ -42,6 +46,9 @@ test("from a Live card: one press runs the request, the button goes once done an
   await expect(b).toHaveCount(0);
   // Its focus moves to the dialog, not out of it.
   await expect(dialog(page)).toBeFocused();
+  // Unlocked: the act's K/D and HS% are shown.
+  await expect(lockedCells).toHaveCount(0);
+  await expect(dialog(page).getByText("K/D and Headshot % are locked")).toHaveCount(0);
 
   // Closed and opened again: done stays done.
   await page.keyboard.press("Escape");
@@ -53,7 +60,7 @@ test("from a Live card: one press runs the request, the button goes once done an
   // Another player has their own state.
   await page.keyboard.press("Escape");
   await openFromCard(page, "Kilo");
-  await expect(more(page)).toHaveText("Request more information");
+  await expect(more(page)).toHaveText("Show last 20 matches stats");
 });
 
 test("a request keeps running while the drawer is closed or shows another player", async ({ page }) => {
@@ -117,7 +124,7 @@ test("Glance: a row opens the full window's profile, from Live", async ({ page }
   await page.locator(".glance-body [data-row]").filter({ has: page.locator("img") }).and(page.getByRole("button", { name: /Sable/ })).click();
   await page.setViewportSize({ width: 700, height: 860 });
   await expect(dialog(page)).toHaveAttribute("aria-label", "Sable profile");
-  await expect(more(page)).toHaveText("Request more information");
+  await expect(more(page)).toHaveText("Show last 20 matches stats");
 });
 
 test("the button's states fit at both window sizes, with no clipped text", async ({ page }) => {

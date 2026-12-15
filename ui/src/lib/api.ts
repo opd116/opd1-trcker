@@ -48,7 +48,7 @@ export async function myStats(): Promise<MyStats | null> {
 export async function getPlayerDetails(puuid: string, sync = true): Promise<PlayerDetails> {
   if (import.meta.env.DEV && !isTauri()) {
     const { resolveDetails } = await import("./demo/scenes");
-    return resolveDetails(devScene(), puuid);
+    return resolveDetails(devScene(), puuid, sync);
   }
   return invoke<PlayerDetails>("player_details", { puuid, sync });
 }

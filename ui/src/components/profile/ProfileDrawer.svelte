@@ -14,8 +14,8 @@
   import { assetUrl } from "../../lib/assets";
   import { retryBg, retryImg } from "../../lib/imgRetry";
   import { agentName } from "../../lib/meta";
-  import { MORE_RETRY_LABEL, moreButton } from "../../lib/moreInfo";
-  import { nameView, partyChip, rememberedNote, statCells } from "../../lib/profile";
+  import { MORE_LABEL, MORE_RETRY_LABEL, moreButton } from "../../lib/moreInfo";
+  import { nameView, partyChip, rememberedNote, statCells, statsLocked } from "../../lib/profile";
   import { closeProfile, go, router } from "../../lib/router.svelte";
   import { live, meta, myStatsForSelf, openDetails } from "../../lib/stores";
   import { tip } from "../../lib/tooltip.svelte";
@@ -50,10 +50,13 @@
   const party = $derived(liveCard && inMatch ? partyChip(liveCard, $live, $meta) : null);
   const saved = $derived(isSaved($marks, puuid));
   const note = $derived(noteOf($marks, puuid));
+  /** R222: K/D and HS% under the lock (a Live open of another player outside the party, before the last 20). */
+  const locked = $derived(statsLocked(details));
   const stats = $derived(
     card
       ? statCells(card, details, {
           highlight: $settings.highlight,
+          locked,
           // My Stats only when it is the account on screen: the drawer's own net RR is relative to the user.
           netRr: $myStatsForSelf === undefined ? undefined : ($myStatsForSelf?.rank.netRr ?? null),
           netGames:
@@ -93,13 +96,14 @@
   /** undefined while the first answer for this player is pending, null when it failed. */
   const extras = $derived(extrasState?.puuid === puuid ? extrasState.data : undefined);
 
-  // ── R216: Request more information ─────────────────────────────────────────────
-  // A profile opened from Live shows what is stored; Riot is asked for the rest only through this button. Its state
-  // lives in Rust (one queue for every player), so it survives a close or another player's profile; the data itself
-  // arrives through the open page's own refresh.
+  // ── R216, R222: the lock's `Show last 20 matches stats` ───────────────────────
+  // A profile opened from Live shows the player's last 5 with K/D and HS% locked; Riot is asked for the act's last 20
+  // only through this button. Its state lives in Rust (one queue for every player), so it survives a close or another
+  // player's profile; the data itself arrives through the open page's own refresh (a details event, scope `act20`).
   let moreNow = $state(Date.now());
   const moreEntry = $derived($moreInfo[puuid]);
-  const more = $derived(router.profileLive && card && !isSelf ? moreButton(moreEntry, moreNow) : null);
+  /** Done but the rebuilt page not here yet: the button stays busy until the lock goes with it. */
+  const more = $derived(locked ? (moreButton(moreEntry, moreNow) ?? { label: MORE_LABEL, disabled: true, busy: true, tip: "Loading…" }) : null);
   // A failure's backoff ends: the button takes a click again.
   $effect(() => {
     const at = moreEntry?.state === "failed" ? moreEntry.retryAtMs : null;
@@ -464,25 +468,36 @@
     {/if}
 
     <div bind:this={body} class="body" onscroll={onScroll}>
-      <RankCard {card} {stats} note={isSelf ? "" : note} />
-
-      {#if more}
-        <button
-          bind:this={moreBtn}
-          type="button"
-          class={["more", more.busy && "busy"]}
-          aria-disabled={more.disabled}
-          aria-busy={more.busy}
-          use:tip={more.tip}
-          onclick={askMore}
-        >
-          {#if more.busy}<span class="spin" aria-hidden="true"></span>{:else if more.label === MORE_RETRY_LABEL}<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
-              ><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v3h-3" /></svg
-            >{:else}<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
-              ><path d="M8 2.5v8M4.5 7.5L8 11l3.5-3.5M3 13.5h10" /></svg
-            >{/if}{more.label}
-        </button>
-      {/if}
+      <RankCard {card} {stats} note={isSelf ? "" : note}>
+        {#snippet lock()}
+          {#if more}
+            <div class="lock">
+              <svg class="lock-i" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                ><rect x="3" y="7" width="10" height="7.5" rx="1.6" /><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2" /></svg
+              >
+              <div class="lock-t">
+                <span class="lock-h">K/D and Headshot % are locked</span>
+                <span class="lock-s">Unlock to see them over this player's last 20 competitive matches this act. Matches, teammates and maps update too.</span>
+              </div>
+              <button
+                bind:this={moreBtn}
+                type="button"
+                class={["more", more.busy && "busy"]}
+                aria-disabled={more.disabled}
+                aria-busy={more.busy}
+                use:tip={more.tip}
+                onclick={askMore}
+              >
+                {#if more.busy}<span class="spin" aria-hidden="true"></span>{:else if more.label === MORE_RETRY_LABEL}<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                    ><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v3h-3" /></svg
+                  >{:else}<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                    ><rect x="3" y="7" width="10" height="7.5" rx="1.6" /><path d="M5.2 7V5a2.8 2.8 0 0 1 5.4-1" /></svg
+                  >{/if}{more.label}
+              </button>
+            </div>
+          {/if}
+        {/snippet}
+      </RankCard>
 
       {#if isSelf}
         <div class="notes">
@@ -856,10 +871,44 @@
     background: var(--accent-hover);
   }
 
-  /* ── R216: Request more information ── */
+  /* ── R222: the stats lock (inside the rank card, under the stats row) ── */
+  .lock {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    border-top: 1px solid var(--line-card);
+    background: var(--accent-faint);
+  }
+
+  .lock-i {
+    flex: none;
+    color: var(--accent-pale);
+  }
+
+  .lock-t {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .lock-h {
+    font: 600 14px/1.2 var(--font);
+    color: var(--text);
+  }
+
+  .lock-s {
+    font: 500 12.5px/1.35 var(--font);
+    color: var(--text-3);
+  }
+
   .more {
     flex: none;
-    height: 38px;
+    height: 36px;
+    padding: 0 14px;
+    white-space: nowrap;
     border-radius: 8px;
     border: none;
     background: var(--accent);

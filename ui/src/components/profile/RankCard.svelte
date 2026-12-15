@@ -2,8 +2,10 @@
   The drawer's rank card (prototype 988–1010): current rank (only the exact RR shows; the next-tier figure is not
   shown here at all, per the owner screenshot), peak (act + time since that act ended; tooltip: the act's name and
   dates), last act (its `Final rank` subtitle is removed by the same screenshot); then the stats row, each stat's
-  scope in its tooltip. The Record cell draws the typed W/L counts (`41W – 24L`, win/loss tokens, neutral zeros); six
-  stats wrap to a 3×2 grid below ~720px so a `999W – 999L` record never overflows.
+  scope in its tooltip. The Record cell draws the typed W/L counts (`41W – 24L`, win/loss tokens, neutral zeros); five
+  stats (the user's, with Net RR) wrap to a 3×2 grid below ~720px so a `999W – 999L` record never overflows. R222: no
+  Average ACS; a locked K/D or HS% shows a blurred stand-in with a lock, and `lock` (the drawer's lock strip) sits
+  under the stats row.
 -->
 <script lang="ts">
   import { assetUrl } from "../../lib/assets";
@@ -16,9 +18,15 @@
   import { tip } from "../../lib/tooltip.svelte";
   import type { PlayerCard } from "../../lib/types";
   import Skel from "../Skel.svelte";
+  import type { Snippet } from "svelte";
   import RecordValue from "./RecordValue.svelte";
 
-  let { card, stats, note = "" }: { card: PlayerCard | null; stats: StatCell[] | null; note?: string } = $props();
+  let {
+    card,
+    stats,
+    note = "",
+    lock,
+  }: { card: PlayerCard | null; stats: StatCell[] | null; note?: string; lock?: Snippet | undefined } = $props();
 
   const cur = $derived(card ? rankCell(card.rank, $meta) : undefined);
   const peak = $derived(card ? peakCell(card.peak, $meta) : undefined);
@@ -35,8 +43,8 @@
     if (!isRankedTier(r.tier)) return "No ranked games";
     return r.rr === null ? `${DASH} RR` : `${r.rr} RR`;
   });
-  /** Loading: the five stats every player has (the user's Net RR joins once the card says who this is). */
-  const cells: StatCell[] = $derived(stats ?? ["K/D", "Headshot %", "Win rate", "Record", "Avg ACS"].map((label) => ({ label, value: undefined, color: "", tip: "" })));
+  /** Loading: the four stats every player has (the user's Net RR joins once the card says who this is). */
+  const cells: StatCell[] = $derived(stats ?? ["K/D", "Headshot %", "Win rate", "Record"].map((label) => ({ label, value: undefined, color: "", tip: "" })));
 </script>
 
 <div class="rc">
@@ -83,15 +91,19 @@
   </div>
   <div class="stats" class:has-six={cells.length === 6}>
     {#each cells as s, i (s.label)}
-      <div class={["stat", i > 0 && "sep"]} use:tip={s.tip}>
-        <span class="sl">{s.label}</span>
-        {#if s.value === undefined}<Skel w={52} h={22} block />{:else if "record" in s}<RecordValue record={s.record ?? null} />{:else}<span
-            class="sv"
-            style:color={s.color}>{s.value}</span
-          >{/if}
+      <div class={["stat", i > 0 && "sep", s.locked && "locked"]} use:tip={s.tip}>
+        <span class="sl"
+          >{s.label}{#if s.locked}<svg class="lk" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-label="locked" role="img"
+              ><rect x="3" y="7" width="10" height="7.5" rx="1.6" /><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2" /></svg
+            >{/if}</span
+        >
+        {#if s.value === undefined}<Skel w={52} h={22} block />{:else if s.locked}<span class="sv blur" aria-hidden="true">{s.value}</span>{:else if "record" in s}<RecordValue
+            record={s.record ?? null}
+          />{:else}<span class="sv" style:color={s.color}>{s.value}</span>{/if}
       </div>
     {/each}
   </div>
+  {@render lock?.()}
   {#if note.trim()}
     <div class="overview-note"><span class="lbl">NOTE</span><p>{note}</p></div>
   {/if}
@@ -202,6 +214,25 @@
     font: 600 22px/1 var(--font);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* R222: a locked value is never drawn, only a blurred stand-in. */
+  .sl {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .lk {
+    flex: none;
+    color: var(--accent-pale);
+  }
+
+  .sv.blur {
+    color: var(--text-mid);
+    filter: blur(6px);
+    opacity: 0.55;
+    user-select: none;
   }
 
   .overview-note {

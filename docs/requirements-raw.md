@@ -397,3 +397,16 @@ User rejected the new colors and party treatment. Return to the old black/gray p
 - (R221، اقتراح 1) إذا البرنامج ما قدر يشتغل أو يفتح بياناته (مثلًا نسخة أقدم انثبتت فوق نسخة أحدث، أو الملف خربان) تطلع رسالة ويندوز بالإنجليزي تقول وش صار، وتذكر مكان `startup-error.log`. البيانات ما تنمسح ولا تتعدل.
 - (R221، اقتراح 5) بعد المباراة (بين المباريات)، بروفايل لاعب كان اسمه مخفي يعرض اسمه الحقيقي اللي يعرفه البرنامج بالخط العادي، مثل سجل المباريات. وقت المباراة ما يتغير شي، وما ينطلب اسمه من Riot وقت المباراة.
 - (R221، اقتراح 6) Live وGlance يكتبون «Hidden Player» (حرف P كبير) والتلميح «Hidden name»، نفس البروفايل.
+
+## 2026-12-15 — قفل إحصائيات آخر 20 في البروفايل (R222)
+
+- نص المستخدم (وصل عن طريق المنسق، بالإنجليزي، وهو يملي بالصوت): «Live screen row view: stays on last 5 ranked, as now. Player profile: remove Average ACS. A clear lock design over K/D and HS% in the profile, with a button like "Show last 20 matches stats". Opening the profile requests nothing extra; the last-20 fetch with stats starts only when the button is pressed. The lock resets for that player when the match with them ends or is cancelled in Agent Select, until you meet them again. Fetched data is shown and saved in the local database. Party members: always last 5 only, both row and profile, no lock, no 20. A visual mark distinguishing fhd and his party members from the rest.»
+- أجوبته على الأسئلة الأربعة: «Before unlocking: K/D and HS% in the profile are NOT shown at all (blurred/hidden under the lock), not last-5 numbers. The lock carries text explaining that unlocking shows last-20 stats. Last 20 = last 20 ranked in the current act. Top teammates, Map performance, Recent matches: before unlocking show last 5 only; after unlocking update to last 20 ranked current act. His own profile: last 20, but not refreshed constantly; only at set moments like app start or match end. Party members: last 5 only.»
+- (R222) بروفايل لاعب من Live يعرض آخر 5 رانكد، وK/D وHS% مخفية تحت قفل فيه شرح وزر `Show last 20 matches stats`. الضغط يجيب آخر 20 رانكد من الآكت الحالي ويحدث كل البروفايل ويحفظها. القفل يرجع لما تخلص المباراة معه أو ينلغى اختيار العملاء. ربعك في البارتي آخر 5 بس بدون قفل. بروفايلك آخر 20 بدون طلبات عند الفتح. Avg ACS انشال.
+- (R222، نقطة 7) علامة تميز صفك وصفوف ربعك: شكلين ينرسلون له يختار منهم.
+- وافق بعد (عن طريق المنسق) على 3 تحسينات صغيرة في الطلبات: بعد الـ dodge ما يعيد فحص البارتي إلا إذا تغير شي؛ فشل تحميل بروفايل من السجل ينتظر قبل ما يعيد؛ بعد مباراة مو رانكد أو نوعها مو معروف توقف الفحوصات بدري.
+
+## 2026-12-15 — إلغاء اقتراحات 2 و3 و4 و7 و8 (R223)
+
+- (وصل عن طريق المنسق) المستخدم ألغى الاقتراحات 2 و3 و4 و7 و8 من مراجعة ديسمبر نهائيًا. إذا يبيها بعدين بيخطط لها بنفسه.
+

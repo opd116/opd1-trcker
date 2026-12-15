@@ -24,7 +24,7 @@ use crate::sync::RECENT_COUNT;
 /// CLAUDE.md: "Top 3 Teammates".
 const TOP_TEAMMATES: usize = 3;
 
-/// R221: the last-5 view's matches (the Live row's window).
+/// R222: the last-5 view's matches (the Live row's window).
 pub(crate) const PROFILE_LAST5: u32 = 5;
 
 /// R18, R145: a teammate who is incognito in the current live roster
@@ -414,7 +414,7 @@ pub async fn build(st: &Arc<AppState>, puuid: &str) -> Result<PlayerDetails, Str
                 crate::roster::map_uuid(path, |x| assets.map_uuid_for_path(x).ok().flatten())
             };
             let (recent, teammates, hero) = match scope {
-                // R221: the newest 5 competitive matches, any act (the Live
+                // R222: the newest 5 competitive matches, any act (the Live
                 // row's); K/D and HS% stay locked, so none is computed.
                 ProfileScope::Last5 => {
                     let recent = recent_matches(repo, &p, PROFILE_LAST5, &lookup)?;

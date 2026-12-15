@@ -96,7 +96,7 @@ async fn an_open_from_anywhere_else_syncs_by_itself_and_the_users_own_page_never
     h.st.set_session(Some(h.session.clone()));
     comp_answers(&h, OTHER).await;
 
-    // R221: the user's own page asks Riot nothing on open (its matches come
+    // R222: the user's own page asks Riot nothing on open (its matches come
     // from the live sync and the backfill), from Live or from anywhere.
     for from_live in [false, true] {
         let d = crate::commands::player_details_with(&h.st, ME, !from_live)
@@ -133,7 +133,7 @@ async fn an_open_from_anywhere_else_syncs_by_itself_and_the_users_own_page_never
 
 #[tokio::test]
 async fn a_party_member_s_page_stays_on_their_last_five_and_asks_nothing() {
-    // R221: the user's own party: last 5 only, no lock, no last-20 sync,
+    // R222: the user's own party: last 5 only, no lock, no last-20 sync,
     // from Live or from anywhere else.
     let h = harness().await;
     h.st.set_session(Some(h.session.clone()));
@@ -489,7 +489,7 @@ async fn a_request_after_the_live_cards_sync_brings_the_acts_matches_into_the_op
     let maps_after = crate::v2::profile::build(&h.st, OTHER.into())
         .await
         .unwrap();
-    // R221: locked, the page is the last 5 (K/D and HS% not given at all);
+    // R222: locked, the page is the last 5 (K/D and HS% not given at all);
     // unlocked, the act's 12 (Recent's Show more reaches 8, the maps and the
     // teammates count the 12 too).
     assert_eq!(

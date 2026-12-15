@@ -152,7 +152,7 @@ pub(crate) async fn player_details_with(
         return Err("invalid player id".into());
     }
     let (st, puuid) = (st.clone(), puuid.to_string());
-    // R221: the open's mode decides the page's matches (`profile_scope`), so
+    // R222: the open's mode decides the page's matches (`profile_scope`), so
     // it is on record before the build.
     st.note_details_open(&puuid, !auto_sync);
 
@@ -184,7 +184,7 @@ pub(crate) async fn player_details_with(
     }
     // R216: from Live, another player's page asks Riot nothing until their
     // `Request more information` (its sync queues the names then).
-    // R221: nor does the user's own page (its matches come from the live
+    // R222: nor does the user's own page (its matches come from the live
     // sync and the backfill, at connect and after each match), nor a member
     // of the user's party (their page stays on their last 5).
     let session = st.session();

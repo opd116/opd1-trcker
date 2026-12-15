@@ -151,7 +151,7 @@ impl Registry {
         had
     }
 
-    /// R221: `puuid`'s request is done (its profile shows the act's stats).
+    /// R222: `puuid`'s request is done (its profile shows the act's stats).
     pub fn is_done(&self, puuid: &str) -> bool {
         self.entries
             .get(puuid)
@@ -201,7 +201,7 @@ async fn worker(st: Arc<AppState>) {
             let recorded = r.finish(&puuid, epoch, ok, now_ms());
             (recorded, recorded)
         });
-        // R221: done, the open profile moves from its last 5 to the act's
+        // R222: done, the open profile moves from its last 5 to the act's
         // matches (`AppState::profile_scope` reads the registry).
         if ok && recorded {
             crate::details::refresh(&st, &puuid).await;

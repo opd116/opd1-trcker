@@ -2085,7 +2085,7 @@ pub struct AppState {
     /// nothing else is taken while it is held (the UI is told under it, so
     /// two changes can never reach it in the wrong order).
     more_info: Mutex<crate::more_info::Registry>,
-    /// R221: the player whose profile was last opened from Live (Glance
+    /// R222: the player whose profile was last opened from Live (Glance
     /// included): their page stays on the last-5 view until their
     /// `Request more information` is done ([`Self::profile_scope`]). An open
     /// of the same player from anywhere else clears it.
@@ -2289,7 +2289,7 @@ impl AppState {
         lock(&self.more_info).epoch()
     }
 
-    /// R221: records how `puuid`'s profile was opened: from Live (`true`)
+    /// R222: records how `puuid`'s profile was opened: from Live (`true`)
     /// or from anywhere else.
     pub fn note_details_open(&self, puuid: &str, from_live: bool) {
         let mut open = lock(&self.details_live_open);
@@ -2300,7 +2300,7 @@ impl AppState {
         }
     }
 
-    /// R221: which matches `puuid`'s profile is built from. The user's own:
+    /// R222: which matches `puuid`'s profile is built from. The user's own:
     /// the act's. A member of the user's own party on the live roster: their
     /// last 5, always. Opened from Live: the last 5 until their `Request
     /// more information` is done. Anyone else: the act's.

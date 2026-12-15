@@ -1023,7 +1023,7 @@ impl Poller {
             }
             (live.in_match && !was_in_match, end_before, was_in_match)
         };
-        // R221: the match is over, or Agent Select was dodged: the profiles'
+        // R222: the match is over, or Agent Select was dodged: the profiles'
         // last-20 unlocks go back to locked until the player is met again.
         // The Range is no match (its presence reads as the menus; seen only
         // through core-game it never set `in_match`).
@@ -1115,7 +1115,7 @@ impl Poller {
             live.match_end_ms = end_before;
         } else if new_match || match_left {
             self.st.reset_more_info();
-            // R221: an open profile goes back to its last-5 view.
+            // R222: an open profile goes back to its last-5 view.
             crate::details::refresh_open(&self.st).await;
         }
         if match_ended {
@@ -4441,7 +4441,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_match_ending_clears_the_more_information_requests() {
-        // R221: the unlocks last for the match: a tick inside it keeps them,
+        // R222: the unlocks last for the match: a tick inside it keeps them,
         // its end clears them.
         let h = harness().await;
         let presence = switchable_presence(&h, "INGAME", "unrated").await;
@@ -4463,7 +4463,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_dodge_clears_the_more_information_requests() {
-        // R221: Agent Select back to the menus (a dodge) ends the lock too;
+        // R222: Agent Select back to the menus (a dodge) ends the lock too;
         // Agent Select going on to the match keeps it.
         let h = harness().await;
         let presence = switchable_presence(&h, "PREGAME", "competitive").await;

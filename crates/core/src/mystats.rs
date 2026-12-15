@@ -194,7 +194,7 @@ pub fn build(input: MyStatsInput) -> MyStats {
     }
 }
 
-/// R221: the Maps table over exactly `matches` (no act filter), most played
+/// R222: the Maps table over exactly `matches` (no act filter), most played
 /// first: a profile's last-5 view. `map_id` as in [`MyStatsInput::matches`].
 pub fn maps_table(matches: &[CompMatchRow]) -> Vec<StatRow> {
     let played: Vec<Played> = matches

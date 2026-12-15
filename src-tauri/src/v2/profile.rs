@@ -32,7 +32,7 @@ pub async fn profile_extras(
 ///   act is known.
 /// - `live_mates`: for each of the player's recent competitive matches (the
 ///   same [`crate::sync::RECENT_COUNT`] newest that Player Details' `recent`
-///   lists, 5 in the R221 last-5 view), the players of the current live roster (the user included,
+///   lists, 5 in the R222 last-5 view), the players of the current live roster (the user included,
 ///   unless the profile is the user's) who were in that stored match. Only
 ///   matches with at least one such player are listed; none unless a match is
 ///   live (Agent Select, In Game): in the menus or closed there is no "your
@@ -63,7 +63,7 @@ pub async fn build(st: &Arc<AppState>, puuid: String) -> Result<ProfileExtras, S
                 crate::roster::map_uuid(path, |x| assets.map_uuid_for_path(x).ok().flatten())
             };
             let maps = match (scope, act) {
-                // R221: the last-5 view's maps are its 5 matches'.
+                // R222: the last-5 view's maps are its 5 matches'.
                 (ProfileScope::Last5, _) => {
                     let mut maps = crate::store::last_comp_maps(repo, &p, PROFILE_LAST5, &lookup)?;
                     maps.truncate(PROFILE_MAPS);

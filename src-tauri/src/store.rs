@@ -431,7 +431,7 @@ pub fn recent_matches(
     Ok(rows.iter().map(match_summary).collect())
 }
 
-/// R221: the Maps table over `puuid`'s newest `n` competitive matches (any
+/// R222: the Maps table over `puuid`'s newest `n` competitive matches (any
 /// act): a profile's last-5 view.
 pub fn last_comp_maps(
     repo: &Repo,

@@ -506,7 +506,7 @@ pub struct EncounterDetailRow {
     pub self_tier: Option<u8>,
 }
 
-/// R221: which matches a Player Details page is built from.
+/// R222: which matches a Player Details page is built from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ProfileScope {
@@ -524,7 +524,7 @@ pub enum ProfileScope {
 #[serde(rename_all = "camelCase")]
 pub struct PlayerDetails {
     pub card: PlayerCard,
-    /// R221: the matches this page was built from.
+    /// R222: the matches this page was built from.
     pub scope: ProfileScope,
     /// Up to 8, newest first (CLAUDE.md: "3 shown ... Show More reveals
     /// more, up to 8 total"); up to 5 in the [`ProfileScope::Last5`] view.
@@ -534,7 +534,7 @@ pub struct PlayerDetails {
     pub encounters: Vec<EncounterDetailRow>,
     /// R116: the hero's K/D over the player's most recent (up to 20)
     /// competitive matches of the current act; `null` when there is none.
-    /// R221: in the [`ProfileScope::Last5`] view always `null` (the page
+    /// R222: in the [`ProfileScope::Last5`] view always `null` (the page
     /// shows it locked, never a last-5 figure).
     pub hero_kd: Option<f32>,
     /// R116: HS% (0..1) over the same set.

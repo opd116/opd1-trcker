@@ -16,6 +16,13 @@ Read `AGENTS.md`, `CLAUDE.md`, then the relevant user requirements and decisions
 - **Row mark (user's choice A):** `RowView.mine` (self or own party) gives Live rows a 3px red left edge and a light red tint; Glance gives the same rows its own-row tint and border.
 - **Next:** regenerated references + installer for mark A, then the user's Windows test. No merge without the user's word.
 
+## Review fixes merged - 2026-12-15
+
+- **User request:** «ادمج» (2026-12-15) for PR 22 (UI) and PR 23 (Rust), the 2026-12-08 review fixes; the combined test installer was run `48139610901` (branch `claude/project-thread-q6ch15`, head `360307e`).
+- **Done:** PR 23 updated from main (after PR 24, R221; only `docs/handoff.md` conflicted, both sides kept), CI green on head `d9f8aa4` incl. the Windows run `49623793313` (H1's `cfg(windows)` test), rules review clean, merged (`87131d7`). PR 22 updated from that main, CI green on head `d5d691f` (visual references included), rules review clean, merged (`d8a20e8`). PR 21 (the review doc) left open.
+- **Superseded notes below:** the UI section's "Left to the backend thread" items are all fixed in PR 23 (except L1's Deathmatch sub-case); S7 (`Hidden Player` wording) and L10 (native startup message) were done by R221 (PR 24), not left as suggestions.
+- **Next:** the user's Windows test of a main installer: a second launch while in the tray shows the same window; recap after a client restart at match end; party marks (duo, trio, two parties, either team) and steady colours; profile from Live + `Request more information`; Range visit keeps the recap; own hidden level; History/profile speed; tray; fixed window and Glance; old History and Saved players after the SQLite update. Then the Step 4 thread: archive old handoff sections into `docs/handoff-archive.md`.
+
 ## Review fixes, UI part - 2026-12-08
 
 - **User request:** Step 2 of the 2026-12-08 run plan, UI thread: fix the `ui/` findings of `docs/review-2026-12.md` (PR #21), test first; the Rust thread owns `src-tauri/` and `crates/`.

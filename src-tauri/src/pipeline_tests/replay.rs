@@ -462,6 +462,47 @@ fn check_parties(label: &str, live: &LiveState) {
     }
 }
 
+/// The Riot requests one stage made, by kind (the request audit of
+/// 2026-12-09): what a real roster costs, printed with `--nocapture`.
+fn report_requests(label: &str, reqs: &[Request]) {
+    let mut by: std::collections::BTreeMap<String, usize> = Default::default();
+    for r in reqs {
+        let p = r.url.path();
+        let kind = if p.starts_with("/mmr/") && p.ends_with("/competitiveupdates") {
+            let end = r
+                .url
+                .query_pairs()
+                .find(|(k, _)| k == "endIndex")
+                .map_or(String::new(), |(_, v)| v.into_owned());
+            format!("competitiveupdates(0..{end})")
+        } else if p.starts_with("/match-history/") {
+            let end = r
+                .url
+                .query_pairs()
+                .find(|(k, _)| k == "endIndex")
+                .map_or(String::new(), |(_, v)| v.into_owned());
+            format!("match-history(0..{end})")
+        } else {
+            let parts: Vec<&str> = p.split('/').filter(|s| !s.is_empty()).collect();
+            match parts.as_slice() {
+                ["mmr", ..] => "mmr".into(),
+                ["match-details", ..] => "match-details".into(),
+                [first, "v1", second, ..] => format!("{first}/{second}"),
+                [first, ..] => (*first).to_string(),
+                [] => "?".into(),
+            }
+        };
+        *by.entry(kind).or_default() += 1;
+    }
+    println!(
+        "{label} requests: {}",
+        by.iter()
+            .map(|(k, n)| format!("{k} {n}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+}
+
 #[tokio::test]
 async fn replay_real_capture_through_every_stage() {
     let stages: Vec<Bundle> = ["1-menus", "2-deathmatch", "3-competitive", "4-agentselect"]
@@ -514,9 +555,14 @@ async fn replay_real_capture_through_every_stage() {
             let b = &r.stages[i];
             (b.label.clone(), b.blob(), incognito_in(b))
         };
+        let seen = h.server.received_requests().await.unwrap_or_default().len();
         poller.presence_tick(&h.session).await.unwrap();
         let live = settle(&h, &label).await;
         report(&label, &live);
+        report_requests(
+            &label,
+            &h.server.received_requests().await.unwrap_or_default()[seen..],
+        );
         write_out(&label, &live);
 
         let mp = &blob["matchPresenceData"];

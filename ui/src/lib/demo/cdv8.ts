@@ -388,6 +388,7 @@ export function detailsFor(id: string, c?: PlayerCard, live?: readonly PlayerCar
     heroKd: r.kd,
     heroHs: r.hs / 100,
     heroMatches: Math.min(20, wins + losses),
+    scope: "act20",
   };
 }
 
@@ -402,6 +403,7 @@ export function emptyDetails(c: PlayerCard): PlayerDetails {
     heroKd: null,
     heroHs: null,
     heroMatches: 0,
+    scope: "act20",
   };
 }
 

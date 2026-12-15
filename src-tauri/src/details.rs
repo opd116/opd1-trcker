@@ -9,7 +9,7 @@ use std::sync::Arc;
 use opd1_core::db::repo::{EncounterRow, TeammateRow};
 use opd1_core::model::{
     display_tier, DisplayName, EncounterDetailRow, Field, HeroStats, Loadout, MatchResultKind,
-    PlayerCard, PlayerDetails, TeammateSummary,
+    PlayerCard, PlayerDetails, ProfileScope, TeammateSummary,
 };
 use opd1_core::names::{display_name, KnownName};
 
@@ -23,6 +23,9 @@ use crate::sync::RECENT_COUNT;
 
 /// CLAUDE.md: "Top 3 Teammates".
 const TOP_TEAMMATES: usize = 3;
+
+/// R222: the last-5 view's matches (the Live row's window).
+pub(crate) const PROFILE_LAST5: u32 = 5;
 
 /// R18, R145: a teammate who is incognito in the current live roster
 /// (`hidden_now`: puuid -> the agent their card shows) is shown by the
@@ -399,6 +402,10 @@ pub async fn build(st: &Arc<AppState>, puuid: &str) -> Result<PlayerDetails, Str
         )
     };
     let season_start = st.current_act().map(|a| a.start_ms);
+    let scope = st.profile_scope(puuid);
+    // R222: a member of the user's party has no lock: their last 5's K/D and
+    // HS% are shown, as on their Live row.
+    let party_member = scope == ProfileScope::Last5 && st.is_self_party_member(puuid);
 
     let p = puuid.to_string();
     let assets = st.assets.clone();
@@ -409,15 +416,36 @@ pub async fn build(st: &Arc<AppState>, puuid: &str) -> Result<PlayerDetails, Str
             let lookup = |path: &str| {
                 crate::roster::map_uuid(path, |x| assets.map_uuid_for_path(x).ok().flatten())
             };
-            let recent = recent_matches(repo, &p, RECENT_COUNT, &lookup)?;
-            // R116: the hero's K/D and HS% — the act's recent matches; with
-            // no current act known, no match belongs to it.
-            let (teammates, hero) = match season_start {
-                Some(start) => (
-                    repo.top_teammates(&p, start, TOP_TEAMMATES)?,
-                    act_hero_stats(repo, &p, start)?,
-                ),
-                None => (Vec::new(), HeroStats::default()),
+            let (recent, teammates, hero) = match scope {
+                // R222: the newest 5 competitive matches, any act (the Live
+                // row's); K/D and HS% stay locked (none is computed), except
+                // for a party member, who has no lock.
+                ProfileScope::Last5 => {
+                    let recent = recent_matches(repo, &p, PROFILE_LAST5, &lookup)?;
+                    let teammates = match recent.iter().map(|m| m.start_ms).min() {
+                        Some(oldest) => repo.top_teammates(&p, oldest, TOP_TEAMMATES)?,
+                        None => Vec::new(),
+                    };
+                    let hero = if party_member {
+                        crate::store::last_hero_stats(repo, &p, PROFILE_LAST5)?
+                    } else {
+                        HeroStats::default()
+                    };
+                    (recent, teammates, hero)
+                }
+                // R116: the hero's K/D and HS% — the act's recent matches;
+                // with no current act known, no match belongs to it.
+                ProfileScope::Act20 => {
+                    let recent = recent_matches(repo, &p, RECENT_COUNT, &lookup)?;
+                    let (teammates, hero) = match season_start {
+                        Some(start) => (
+                            repo.top_teammates(&p, start, TOP_TEAMMATES)?,
+                            act_hero_stats(repo, &p, start)?,
+                        ),
+                        None => (Vec::new(), HeroStats::default()),
+                    };
+                    (recent, teammates, hero)
+                }
             };
             // R18, R145: the best known name from any source, only for the
             // teammates hidden on screen right now.
@@ -459,6 +487,7 @@ pub async fn build(st: &Arc<AppState>, puuid: &str) -> Result<PlayerDetails, Str
 
     Ok(PlayerDetails {
         card,
+        scope,
         recent,
         top_teammates: teammates
             .iter()

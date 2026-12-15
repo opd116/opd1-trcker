@@ -164,6 +164,8 @@ export interface StatCell {
   value: string | undefined;
   color: string;
   tip: string;
+  /** R222: K/D or HS% under the profile's lock: no value at all, a blurred stand-in. */
+  locked?: true;
 }
 
 /** A record's typed wins/losses, so the view never parses them back out of a formatted string. */
@@ -192,29 +194,36 @@ export function recordCounts(wins: number | null | undefined, games: number | nu
   return recordParts(wins, games - wins);
 }
 
-/** Mean ACS over the recent rows that have one, and how many; null when none has. */
-export function avgAcs(recent: readonly MatchSummary[]): { acs: number; n: number } | null {
-  const xs = recent.map((m) => m.acs).filter((a): a is number => typeof a === "number");
-  if (xs.length === 0) return null;
-  return { acs: Math.round(xs.reduce((a, b) => a + b, 0) / xs.length), n: xs.length };
+/** R222: the tooltip of a locked K/D or HS% cell. */
+export const LOCKED_TIP = "Locked\nShow last 20 matches stats to see it";
+
+/**
+ * R222: whether the profile's K/D and HS% sit under the lock: a page built from the player's last 5 (opened from Live
+ * before `Show last 20 matches stats`), and not the user's own nor a party member's (those have no lock).
+ */
+export function statsLocked(details: PlayerDetails | null): boolean {
+  return details !== null && details.scope === "last5" && !details.card.isSelf && !details.card.isSelfParty;
 }
 
 /**
- * The stats row: K/D, Headshot %, Win rate, Record, Avg ACS (omitted when no recent row has an ACS) and, for the user,
- * Net RR. Each tooltip names its scope. `details` null = still loading; `netRr` undefined = My Stats not answered.
+ * The stats row: K/D, Headshot %, Win rate, Record and, for the user, Net RR (R222: no Average ACS). Each tooltip
+ * names its scope. `details` null = still loading; `netRr` undefined = My Stats not answered. `locked` (R222): K/D and
+ * HS% carry no value, only the lock's blurred stand-in.
  */
 export function statCells(
   card: PlayerCard,
   details: PlayerDetails | null,
-  opts: { highlight: boolean; netRr?: number | null; netGames?: number | null },
+  opts: { highlight: boolean; netRr?: number | null; netGames?: number | null; locked?: boolean },
 ): StatCell[] {
   const on = opts.highlight;
   const n = details?.heroMatches ?? 0;
-  const heroScope = `Last ${n} competitive · this act`;
+  // R222: a party member's last-5 page counts any act, as their Live row.
+  const heroScope = details?.scope === "last5" ? `Last ${n} competitive` : `Last ${n} competitive · this act`;
   const wins = card.actWins;
   const games = card.actGames;
   const record = recordCounts(wins, games);
   const losses = record?.losses ?? null;
+  const lockedCell = (label: string, value: string): StatCell => ({ label, value, color: "var(--text-mid)", tip: LOCKED_TIP, locked: true });
   const out: StatCell[] = [
     {
       label: "K/D",
@@ -245,18 +254,9 @@ export function statCells(
       tip: losses === null ? "" : "Wins – losses\nThis act · competitive",
     },
   ];
-  if (!details) {
-    out.push({ label: "Avg ACS", value: undefined, color: "var(--text-mid)", tip: "" });
-  } else {
-    const a = avgAcs(details.recent);
-    if (a) {
-      out.push({
-        label: "Avg ACS",
-        value: String(a.acs),
-        color: on ? "var(--text-mid)" : "var(--text-soft)",
-        tip: `Average combat score per match\nLast ${a.n} competitive`,
-      });
-    }
+  if (opts.locked) {
+    out[0] = lockedCell("K/D", "0.00");
+    out[1] = lockedCell("Headshot %", "00%");
   }
   if (card.isSelf) {
     const net = opts.netRr;

@@ -25,7 +25,7 @@ use tauri::{AppHandle, Emitter};
 use opd1_core::db::repo::{Match, MatchPlayer, NameAsk, Repo};
 use opd1_core::model::{
     build_card, shown_agent, BuildCardInput, Field, Identity, LiveState, MatchDetailsView,
-    MmrInput, MyStats, PartyMark, PlayerCard, PlayerDetails, Team,
+    MmrInput, MyStats, PartyMark, PlayerCard, PlayerDetails, ProfileScope, Team,
 };
 use opd1_core::party::{detect_parties, keep_party_colors};
 use opd1_core::presence::Stage;
@@ -1990,6 +1990,9 @@ pub struct AppState {
     details_synced: Mutex<HashMap<String, SyncClaim>>,
     /// Woken when a claimed sync ends, kept or given back (R216).
     details_sync_ended: tokio::sync::Notify,
+    /// A failed open sync's backoff (user, 2026-12-15): when it failed and
+    /// how many times in a row ([`Self::details_sync_backing_off`]).
+    details_failed: Mutex<HashMap<String, (Instant, u32)>>,
     /// R160: players whose Details sync is waiting out a hold to run again
     /// (`commands::details_sync_job`): one waiting job per player.
     details_rerun: Mutex<HashSet<String>>,
@@ -2085,6 +2088,11 @@ pub struct AppState {
     /// nothing else is taken while it is held (the UI is told under it, so
     /// two changes can never reach it in the wrong order).
     more_info: Mutex<crate::more_info::Registry>,
+    /// R222: the player whose profile was last opened from Live (Glance
+    /// included): their page stays on the last-5 view until their
+    /// `Request more information` is done ([`Self::profile_scope`]). An open
+    /// of the same player from anywhere else clears it.
+    details_live_open: Mutex<Option<String>>,
 }
 
 /// R189: the saved-player alert ([`AppState::set_alert_hook`]): the player's
@@ -2137,6 +2145,7 @@ impl AppState {
             content: Mutex::new(ContentFetch::default()),
             tables: tokio::sync::Mutex::new(TablesStatus::default()),
             details_synced: Mutex::new(HashMap::new()),
+            details_failed: Mutex::new(HashMap::new()),
             details_sync_ended: tokio::sync::Notify::new(),
             details_rerun: Mutex::new(HashSet::new()),
             skins_inflight: Mutex::new(HashMap::new()),
@@ -2169,6 +2178,7 @@ impl AppState {
             retry_wake: tokio::sync::Notify::new(),
             alert_hook: Mutex::new(None),
             more_info: Mutex::default(),
+            details_live_open: Mutex::new(None),
         }
     }
 
@@ -2281,6 +2291,56 @@ impl AppState {
     /// stops when a reset came meanwhile).
     pub(crate) fn more_info_epoch(&self) -> u64 {
         lock(&self.more_info).epoch()
+    }
+
+    /// R222: records how `puuid`'s profile was opened: from Live (`true`)
+    /// or from anywhere else.
+    pub fn note_details_open(&self, puuid: &str, from_live: bool) {
+        let mut open = lock(&self.details_live_open);
+        if from_live {
+            *open = Some(puuid.to_string());
+        } else if open.as_deref() == Some(puuid) {
+            *open = None;
+        }
+    }
+
+    /// R222: which matches `puuid`'s profile is built from. The user's own:
+    /// the act's. A member of the user's own party on the live roster: their
+    /// last 5, always. Opened from Live: the last 5 until their `Request
+    /// more information` is done. Anyone else: the act's.
+    /// R222: `puuid` is in the user's own party on the live roster (not the
+    /// user).
+    pub fn is_self_party_member(&self, puuid: &str) -> bool {
+        let live = lock(&self.live);
+        live.self_puuid.as_deref() != Some(puuid)
+            && live
+                .slots
+                .iter()
+                .any(|s| s.roster.puuid == puuid && s.roster.is_self_party)
+    }
+
+    pub fn profile_scope(&self, puuid: &str) -> ProfileScope {
+        let party_member = {
+            let live = lock(&self.live);
+            if live.self_puuid.as_deref() == Some(puuid) {
+                return ProfileScope::Act20;
+            }
+            live.slots
+                .iter()
+                .any(|s| s.roster.puuid == puuid && s.roster.is_self_party)
+        };
+        if party_member {
+            return ProfileScope::Last5;
+        }
+        let from_live = lock(&self.details_live_open).as_deref() == Some(puuid);
+        if !from_live {
+            return ProfileScope::Act20;
+        }
+        if lock(&self.more_info).is_done(puuid) {
+            ProfileScope::Act20
+        } else {
+            ProfileScope::Last5
+        }
     }
 
     /// R216: an account change or a new match: every request's state goes.
@@ -3354,9 +3414,31 @@ impl AppState {
         self.details_sync_ended.notify_waiters();
     }
 
+    /// An open's sync of `puuid` failed (the competitive-updates call): the
+    /// next open waits out [`crate::more_info::backoff`] of the failures in a
+    /// row before it tries again, instead of retrying on every open (user,
+    /// 2026-12-15). Its claim is given back as before, so the request button
+    /// keeps its own backoff.
+    pub(crate) fn note_details_sync_failed(&self, puuid: &str) {
+        let mut map = lock(&self.details_failed);
+        let failures = map.get(puuid).map_or(0, |(_, n)| *n);
+        map.insert(
+            puuid.to_string(),
+            (Instant::now(), failures.saturating_add(1)),
+        );
+    }
+
+    /// Whether `puuid`'s last open sync failed less than its backoff ago.
+    pub(crate) fn details_sync_backing_off(&self, puuid: &str) -> bool {
+        lock(&self.details_failed)
+            .get(puuid)
+            .is_some_and(|(at, n)| at.elapsed() < crate::more_info::backoff(*n))
+    }
+
     /// The claimed sync got its data: the claim stays for the rest of its
     /// [`DETAILS_RESYNC_AFTER`] as "synced", no longer "running" (R216).
     pub(crate) fn finish_details_sync(&self, puuid: &str) {
+        lock(&self.details_failed).remove(puuid);
         if let Some(c) = lock(&self.details_synced).get_mut(puuid) {
             c.running = false;
         }

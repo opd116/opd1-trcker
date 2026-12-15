@@ -1,8 +1,21 @@
-# Current handoff — 2026-12-11
+# Current handoff — 2026-12-15
 
 ## Read first
 
 Read `AGENTS.md`, `CLAUDE.md`, then the relevant user requirements and decisions. No agent plugin, external design folder or special handoff command is required.
+
+## Profile stats lock (R222) and 3 request fixes - 2026-12-15
+
+- **User request:** the R216 button looked useless (2026-12-09); the user's plan (2026-12-15): Live row stays last 5; profile from Live shows the last 5 with K/D and HS% hidden under a lock (`Show last 20 matches stats`, current act's 20); lock resets when the match ends or on a dodge; party members last 5, no lock; own page act 20 without syncing on open; Average ACS removed; a mark for the user's and party's rows (two designs sent, waiting for the choice). Also approved: 3 request fixes. R223: suggestions 2, 3, 4, 7, 8 cancelled for good.
+- **Branch:** `claude/project-thread-5ynjgq` (from `claude/project-thread-q6ch15`; main, with PR 22 and PR 23 merged, merged in).
+- **Rust:** `PlayerDetails.scope` (`last5` | `act20`), `AppState::profile_scope` / `note_details_open` / `is_self_party_member`; `details::build` and `v2/profile.rs` build recent, teammates, maps and hero stats from the scope (`store::last_comp_maps`, `last_hero_stats`, `mystats::maps_table`); a done request rebuilds the open page; `poll.rs` resets the requests at match end, on a dodge and at a new match; the own page never syncs on open.
+- **Request fixes:** a dodge (Pregame -> Menus) no longer resets the synced set (rows are still reread from the DB); a failed History/Saved profile sync backs off 15 s doubling to 2 min (`note_details_sync_failed`); the post-match follow-up with an unknown queue ends once the match is stored as non-competitive (`match_landed(.., None)`).
+- **UI:** `RankCard` draws locked K/D and HS% as blurred stand-ins; the drawer's lock strip (text + button, busy / failed / retry states from `moreButton`); no Avg ACS; DEV demo answers the scope (new scene `ingame-myparty`).
+- **Tests changed on purpose:** the own-page test now expects no sync; dodge name tests expect no new name-service ask; the new-match reset test became match-end, dodge and new-match-from-menus tests. New tests for every change above.
+- **Verification (local):** cargo fmt / clippy / workspace tests green (opd1-trcker lib 692); `ui` check, Vitest 724, Playwright 375 passed / 37 visual skipped; build clean. Rules review: two follow-ups fixed (party member's last-5 K/D shown; new-match reset test).
+- **Row mark (user's choice A):** `RowView.mine` (self or own party) gives Live rows a 3px red left edge and a light red tint; Glance gives the same rows its own-row tint and border.
+- **Done:** references regenerated (`173383b`), installer run `49658314654` green; the user wrote «ادمج» (2026-12-15) and PR 26 was merged into main after PR 25, CI green on the exact head, rules review clean (one low note: the red row mark has no tooltip, like the own-row mark before it).
+- **Next:** the user's Windows test of a main installer: the profile lock and `Show last 20 matches stats`, lock reset after the match or a dodge, party rows' red mark (Live and Glance), party profiles on last 5 with K/D and HS%.
 
 ## Review fixes merged - 2026-12-15
 

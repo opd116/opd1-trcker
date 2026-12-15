@@ -56,6 +56,7 @@ export function settledDetails(puuid: string, card: PlayerCard | undefined): Pla
     heroKd: null,
     heroHs: null,
     heroMatches: 0,
+    scope: "act20",
   };
 }
 

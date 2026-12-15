@@ -184,9 +184,18 @@ export interface TeammateSummary {
   losses: number;
 }
 
+/**
+ * R222: which matches a Player Details page is built from. `last5`: the player's newest 5 competitive matches (a
+ * profile opened from Live before its `Show last 20 matches stats`, or a member of the user's party): no hero K/D or
+ * HS%. `act20`: up to 20 of the current act's.
+ */
+export type ProfileScope = "last5" | "act20";
+
 export interface PlayerDetails {
   card: PlayerCard;
-  /** At most 8, newest first. */
+  /** R222: the matches this page was built from. */
+  scope: ProfileScope;
+  /** At most 8 (5 in the `last5` scope), newest first. */
   recent: MatchSummary[];
   topTeammates: TeammateSummary[];
   loadout: Loadout;

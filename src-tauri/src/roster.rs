@@ -196,10 +196,16 @@ pub fn plan_transition(prev: Stage, next: Stage) -> Option<Transition> {
     };
     Some(Transition {
         fetch,
-        // Back in the lobby (or closed), everyone's data may be stale: a
-        // match was played or the app lost the client. Pregame -> Ingame
-        // keeps the allies synced during Agent Select.
-        reset_synced: matches!(next, Stage::Menus | Stage::Closed),
+        // Back in the lobby after a match (or closed), everyone's data may
+        // be stale: a match was played or the app lost the client. A dodge
+        // (Agent Select -> Lobby) played no match, so the party is not asked
+        // again (user, 2026-12-15); Pregame -> Ingame keeps the allies synced
+        // during Agent Select.
+        reset_synced: match next {
+            Stage::Closed => true,
+            Stage::Menus => prev != Stage::Pregame,
+            _ => false,
+        },
         match_ended: prev == Stage::Ingame && next == Stage::Menus,
     })
 }
@@ -998,11 +1004,15 @@ mod tests {
         let t = plan_transition(Stage::Pregame, Stage::Ingame).unwrap();
         assert!(!t.reset_synced);
         assert!(!t.match_ended);
-        // A dodge back to the lobby is not a finished match.
+        // A dodge back to the lobby is not a finished match, and nobody's
+        // data changed.
+        let dodge = plan_transition(Stage::Pregame, Stage::Menus).unwrap();
+        assert!(!dodge.match_ended);
+        assert!(!dodge.reset_synced);
         assert!(
-            !plan_transition(Stage::Pregame, Stage::Menus)
+            plan_transition(Stage::Pregame, Stage::Closed)
                 .unwrap()
-                .match_ended
+                .reset_synced
         );
     }
 

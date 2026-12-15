@@ -71,7 +71,7 @@
               <span class="average">{#if t.tier !== null}<img {@attach retryImg} src={assetUrl("tier", t.tier)} alt="" />{/if}{avgRankShort(t.tier, $meta)} avg</span>
             </div>
             {#each t.rows as r (r.puuid)}
-              <div class="row" class:self={r.isSelf} class:sel={r.selected || active?.puuid === r.puuid}
+              <div class="row" class:self={r.mine} class:sel={r.selected || active?.puuid === r.puuid}
                 data-row="1" role="button" tabindex="0" aria-label={`${r.aria}${r.saved ? `. Saved by you${r.note ? `. Note: ${r.note}` : ""}` : ""}`}
                 aria-describedby={active?.puuid === r.puuid ? "glance-player-detail" : undefined}
                 onmouseenter={() => pointed = r.puuid}

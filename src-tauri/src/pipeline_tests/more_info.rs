@@ -3,6 +3,7 @@
 //! however often it is pressed, says so through `"moreInfo"` events, and
 //! backs off after a failure. A child of `pipeline_tests`.
 
+use opd1_core::model::ProfileScope;
 use opd1_core::wire::MoreInfoState;
 
 use super::*;
@@ -90,36 +91,85 @@ async fn an_open_from_live_asks_riot_nothing_until_the_request_which_runs_once()
 }
 
 #[tokio::test]
-async fn an_open_from_anywhere_else_and_the_users_own_page_still_sync_by_themselves() {
+async fn an_open_from_anywhere_else_syncs_by_itself_and_the_users_own_page_never() {
     let h = harness().await;
     h.st.set_session(Some(h.session.clone()));
     comp_answers(&h, OTHER).await;
 
-    // The user's own page, even from Live.
-    crate::commands::player_details_with(&h.st, ME, false)
-        .await
-        .unwrap();
-    // Another player's, from History or Saved.
-    crate::commands::player_details_with(&h.st, OTHER, true)
-        .await
-        .unwrap();
-    for p in [ME, OTHER] {
-        let comp = comp_of(p);
-        let mut asked = 0;
-        for _ in 0..1_500 {
-            asked = count(&h.server, "GET", &comp).await;
-            if asked > 0 {
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-        assert!(asked > 0, "{p}'s page synced by itself");
+    // R222: the user's own page asks Riot nothing on open (its matches come
+    // from the live sync and the backfill), from Live or from anywhere.
+    for from_live in [false, true] {
+        let d = crate::commands::player_details_with(&h.st, ME, !from_live)
+            .await
+            .unwrap();
+        assert_eq!(d.scope, ProfileScope::Act20, "the own page shows the act");
     }
+    // Another player's, from History or Saved.
+    let d = crate::commands::player_details_with(&h.st, OTHER, true)
+        .await
+        .unwrap();
+    assert_eq!(d.scope, ProfileScope::Act20);
+    let comp = comp_of(OTHER);
+    let mut asked = 0;
+    for _ in 0..1_500 {
+        asked = count(&h.server, "GET", &comp).await;
+        if asked > 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(asked > 0, "OTHER's page synced by itself");
+    assert_eq!(
+        count(&h.server, "GET", &comp_of(ME)).await,
+        0,
+        "own page: no sync"
+    );
     assert!(
         name_queued(&h, OTHER),
         "its missing name is asked as before"
     );
     assert!(h.st.more_info_snapshot().is_empty(), "no request involved");
+}
+
+#[tokio::test]
+async fn a_party_member_s_page_stays_on_their_last_five_and_asks_nothing() {
+    // R222: the user's own party: last 5 only, no lock, no last-20 sync,
+    // from Live or from anywhere else. Their K/D and HS% are shown, over
+    // the same 5 matches as their Live row.
+    let h = harness().await;
+    h.st.set_session(Some(h.session.clone()));
+    comp_answers(&h, OTHER).await;
+    let now = now_ms();
+    for i in 0..7 {
+        super::status::store_comp_match(
+            &h,
+            &format!("pm-{i}"),
+            SPLIT_PATH,
+            now - 10_000 + i,
+            &[OTHER],
+        )
+        .await;
+    }
+    {
+        let mut live = lock(&h.st.live);
+        let mut r = roster(OTHER, false);
+        r.is_self_party = true;
+        live.slots = vec![Slot {
+            roster: r,
+            db: PlayerDb::default(),
+        }];
+    }
+    for from_live in [true, false] {
+        let d = crate::commands::player_details_with(&h.st, OTHER, !from_live)
+            .await
+            .unwrap();
+        assert_eq!(d.scope, ProfileScope::Last5);
+        assert_eq!(d.hero_matches, 5, "the last 5");
+        assert!(d.hero_kd.is_some() && d.hero_hs.is_some(), "shown, no lock");
+        assert_eq!(d.recent.len(), 5);
+    }
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(count(&h.server, "GET", &comp_of(OTHER)).await, 0);
 }
 
 #[tokio::test]
@@ -148,6 +198,35 @@ async fn a_failed_request_backs_off_and_its_claim_is_given_back() {
     assert_eq!(count(&h.server, "GET", &comp_of(OTHER)).await, asked);
     assert_eq!(state_of(&h, OTHER), Some(MoreInfoState::Failed));
     // The failed sync gave its 120 s claim back (the next open may sync).
+    assert!(h.st.claim_details_sync(OTHER));
+}
+
+#[tokio::test]
+async fn a_failed_open_sync_waits_before_the_next_open_tries_again() {
+    // Approved 2026-12-15: a profile opened from History or Saved whose sync
+    // failed is not synced again on every reopen; it waits out the same
+    // backoff as the request button (15 s, doubling).
+    let h = harness().await;
+    h.st.set_session(Some(h.session.clone()));
+    // OTHER's competitive updates answer 500 (the harness's default).
+    crate::commands::player_details_with(&h.st, OTHER, true)
+        .await
+        .unwrap();
+    wait_until("the sync failed", || h.st.details_sync_backing_off(OTHER)).await;
+    let asked = count(&h.server, "GET", &comp_of(OTHER)).await;
+    assert!(asked >= 1);
+    for _ in 0..3 {
+        crate::commands::player_details_with(&h.st, OTHER, true)
+            .await
+            .unwrap();
+    }
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(
+        count(&h.server, "GET", &comp_of(OTHER)).await,
+        asked,
+        "no retry inside the backoff"
+    );
+    // The request button is not blocked by it (its own backoff applies).
     assert!(h.st.claim_details_sync(OTHER));
 }
 
@@ -341,4 +420,136 @@ async fn a_request_waits_behind_the_live_cards_own_sync() {
     })
     .await;
     assert_eq!(count(&h.server, "GET", &comp_of(OTHER)).await, 1);
+}
+
+/// OTHER's match `id` (current act, `start`): OTHER on Blue with `mate`.
+fn other_match(id: &str, start: i64, mate: &str) -> Value {
+    json!({
+        "matchInfo": {
+            "matchId": id, "mapId": SPLIT_PATH,
+            "gameStartMillis": start, "queueId": "competitive",
+            "isRanked": true, "completionState": "Completed"
+        },
+        "players": [
+            {"subject": OTHER, "gameName": "Other", "tagLine": "OTH", "teamId": "Blue",
+             "partyId": "p", "characterId": "agent-o",
+             "stats": {"score": 4000, "roundsPlayed": 20, "kills": 20, "deaths": 10, "assists": 3}},
+            {"subject": mate, "gameName": "Mate", "tagLine": "M8", "teamId": "Blue",
+             "partyId": "q", "characterId": "agent-m",
+             "stats": {"score": 3000, "roundsPlayed": 20, "kills": 10, "deaths": 15, "assists": 1}}
+        ],
+        "teams": [
+            {"teamId": "Blue", "won": true, "roundsWon": 13},
+            {"teamId": "Red", "won": false, "roundsWon": 7}
+        ],
+        "roundResults": []
+    })
+}
+
+#[tokio::test]
+async fn a_request_after_the_live_cards_sync_brings_the_acts_matches_into_the_open_profile() {
+    // The user's report (2026-12-09): pressed or not, the profile shows the
+    // same. The live card's sync stores OTHER's newest five competitive
+    // matches; the request must add the rest of the act's (up to 20).
+    let h = harness().await;
+    h.st.set_session(Some(h.session.clone()));
+    mount_asset_tables(&h.assets_server).await;
+    h.st.ensure_tables(false).await.unwrap();
+    let now = now_ms();
+    let ids: Vec<String> = (1..=12).map(|i| format!("o{i:02}")).collect();
+    let rows: Vec<(&str, i64, i64)> = ids
+        .iter()
+        .enumerate()
+        .map(|(i, id)| (id.as_str(), now - (i as i64 + 1) * 3_600_000, 18))
+        .collect();
+    let mut comp = comp_updates(&rows);
+    comp["Subject"] = json!(OTHER);
+    // Riot's page is the asked range.
+    for end in [5usize, 20] {
+        let mut page = comp.clone();
+        page["Matches"] = json!(comp["Matches"].as_array().unwrap()[..end.min(12)]);
+        Mock::given(method("GET"))
+            .and(path(comp_of(OTHER)))
+            .and(wiremock::matchers::query_param("endIndex", end.to_string()))
+            .respond_with(ResponseTemplate::new(200).set_body_json(page))
+            .with_priority(1)
+            .mount(&h.server)
+            .await;
+    }
+    for (i, (id, start, _)) in rows.iter().enumerate() {
+        let mate = if i % 2 == 0 { MATE } else { STRANGER };
+        Mock::given(method("GET"))
+            .and(path(format!("/match-details/v1/matches/{id}")))
+            .respond_with(ResponseTemplate::new(200).set_body_json(other_match(id, *start, mate)))
+            .with_priority(1)
+            .mount(&h.server)
+            .await;
+    }
+    Mock::given(method("GET"))
+        .and(path(format!("/match-history/v1/history/{OTHER}")))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+        "Subject": OTHER, "History": [
+            {"MatchID": "o01", "GameStartTime": rows[0].1, "QueueID": "competitive"},
+            {"MatchID": "o02", "GameStartTime": rows[1].1, "QueueID": "competitive"}
+        ]})))
+        .with_priority(1)
+        .mount(&h.server)
+        .await;
+    let mut rank = mmr();
+    rank["Subject"] = json!(OTHER);
+    Mock::given(method("GET"))
+        .and(path(format!("/mmr/v1/players/{OTHER}")))
+        .respond_with(ResponseTemplate::new(200).set_body_json(rank))
+        .with_priority(1)
+        .mount(&h.server)
+        .await;
+
+    // The live card's own sync (rank phase, then matches phase).
+    crate::sync::sync_rank(&h.st, &h.session, OTHER)
+        .await
+        .unwrap();
+    crate::sync::sync_matches(&h.st, &h.session, OTHER)
+        .await
+        .unwrap();
+
+    let before = crate::commands::player_details_with(&h.st, OTHER, false)
+        .await
+        .unwrap();
+    let maps_before = crate::v2::profile::build(&h.st, OTHER.into())
+        .await
+        .unwrap();
+
+    crate::more_info::request(&h.st, OTHER);
+    wait_until("the unlocked page", || {
+        h.rec
+            .details
+            .lock()
+            .unwrap()
+            .last()
+            .is_some_and(|d| d.scope == ProfileScope::Act20)
+    })
+    .await;
+    let after = h.rec.details.lock().unwrap().last().cloned().unwrap();
+    let maps_after = crate::v2::profile::build(&h.st, OTHER.into())
+        .await
+        .unwrap();
+    // R222: locked, the page is the last 5 (K/D and HS% not given at all);
+    // unlocked, the act's 12 (Recent's Show more reaches 8, the maps and the
+    // teammates count the 12 too).
+    assert_eq!(
+        (before.scope, after.scope),
+        (ProfileScope::Last5, ProfileScope::Act20)
+    );
+    assert_eq!(
+        (before.hero_kd, before.hero_hs, before.hero_matches),
+        (None, None, 0)
+    );
+    assert_eq!(after.hero_matches, 12);
+    assert!(after.hero_kd.is_some());
+    assert_eq!((before.recent.len(), after.recent.len()), (5, 8));
+    let games = |m: &opd1_core::wire::ProfileExtras| m.maps.iter().map(|r| r.games).sum::<u32>();
+    assert_eq!((games(&maps_before), games(&maps_after)), (5, 12));
+    let shared =
+        |d: &opd1_core::model::PlayerDetails| d.top_teammates.iter().map(|t| t.count).sum::<u32>();
+    assert_eq!((shared(&before), shared(&after)), (5, 12));
 }

@@ -174,7 +174,9 @@ impl DroppedMatch {
 struct PostMatch {
     match_id: String,
     /// Wait for the RR row (`comp_updates`), not just the match (R48).
-    competitive: bool,
+    /// `None`: the queue is unknown; the RR row, or the stored match found
+    /// to be another queue, ends the wait (user, 2026-12-15).
+    competitive: Option<bool>,
     due: Instant,
     attempt: usize,
 }
@@ -1011,7 +1013,7 @@ impl Poller {
         // R137: the raw presence, not the view — a free-for-all match keeps
         // the Lobby view (R41) but is still a match. Set before any stage
         // change below starts a worker.
-        let (match_started, end_before) = {
+        let (match_started, end_before, was_in_match) = {
             let mut live = lock(&self.st.live);
             let was_in_match = live.in_match;
             let end_before = live.match_end_ms;
@@ -1021,8 +1023,14 @@ impl Poller {
                 // one that ended before it is history.
                 live.match_end_ms = None;
             }
-            (live.in_match && !was_in_match, end_before)
+            (live.in_match && !was_in_match, end_before, was_in_match)
         };
+        // R222: the match is over, or Agent Select was dodged: the profiles'
+        // last-20 unlocks go back to locked until the player is met again.
+        // The Range is no match (its presence reads as the menus; seen only
+        // through core-game it never set `in_match`).
+        let match_left = (was_in_match && presence.stage == Stage::Menus && !self.in_range)
+            || dropped_end.is_some();
         // R216: a new match: the profiles' `Request more information` starts
         // over (every player may have played since). A reconnect leaves the
         // last stage Closed and clears `in_match`: the first presence after
@@ -1107,8 +1115,10 @@ impl Poller {
             let mut live = lock(&self.st.live);
             live.in_match = false;
             live.match_end_ms = end_before;
-        } else if new_match {
+        } else if new_match || match_left {
             self.st.reset_more_info();
+            // R222: an open profile goes back to its last-5 view.
+            crate::details::refresh_open(&self.st).await;
         }
         if match_ended {
             // R189: a free-for-all's end is the user's match end too: the
@@ -1137,7 +1147,7 @@ impl Poller {
         {
             self.post_match = Some(PostMatch {
                 match_id,
-                competitive: queue.as_deref().is_none_or(|q| q == "competitive"),
+                competitive: queue.as_deref().map(|q| q == "competitive"),
                 due: Instant::now() + POST_MATCH_DELAYS[0],
                 attempt: 0,
             });
@@ -1302,7 +1312,9 @@ impl Poller {
         // roster install reads the stored rows again, so the card shows the
         // name it already had instead of a loading skeleton until the fresh
         // lookup answers.
-        if t.reset_synced {
+        // A dodge resets nothing but still rereads the stored rows (a DB read,
+        // no request): a name the DB learned in Agent Select reaches the card.
+        if t.reset_synced || next == Stage::Menus {
             self.reload_roster_rows = true;
         }
         // R189: the user's own match just ended (In Game to the Lobby, or the
@@ -1320,12 +1332,9 @@ impl Poller {
         self.post_match = match (match_ended, ended_match) {
             (true, Some(match_id)) => Some(PostMatch {
                 match_id,
-                // An unknown queue gets the stricter (competitive) check: at
-                // worst two extra cheap re-syncs.
-                competitive: self
-                    .match_queue
-                    .as_deref()
-                    .is_none_or(|q| q == "competitive"),
+                // An unknown queue waits for the RR row or for the stored
+                // match to show another queue (not all five re-syncs).
+                competitive: self.match_queue.as_deref().map(|q| q == "competitive"),
                 due: Instant::now() + POST_MATCH_DELAYS[0],
                 attempt: 0,
             }),
@@ -3226,7 +3235,7 @@ mod tests {
         synced_lobby(&h);
         poller.post_match = Some(PostMatch {
             match_id: "m-ended".into(),
-            competitive: true,
+            competitive: Some(true),
             due: Instant::now(),
             attempt: 0,
         });
@@ -3494,7 +3503,7 @@ mod tests {
         poller.party_key = mocked_party_key();
         poller.post_match = Some(PostMatch {
             match_id: "real-match".into(),
-            competitive: true,
+            competitive: Some(true),
             due: Instant::now() + Duration::from_secs(60),
             attempt: 0,
         });
@@ -3584,7 +3593,7 @@ mod tests {
         }
         poller.post_match = Some(PostMatch {
             match_id: "m-ended".into(),
-            competitive: true,
+            competitive: Some(true),
             due: Instant::now(),
             attempt: 0,
         });
@@ -3631,6 +3640,52 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_non_competitive_match_of_unknown_queue_ends_the_follow_up_once_stored() {
+        // Approved 2026-12-15: the queue was not known at the match end; the
+        // match is stored and is unrated, so no RR row will ever come. The
+        // follow-up stops instead of re-syncing the user five times.
+        let h = harness().await;
+        let mut poller = Poller::held(h.st.clone());
+        poller.stage = Stage::Menus;
+        synced_lobby(&h);
+        crate::sync::store_details(
+            &h.st,
+            serde_json::from_value(crate::pipeline_tests::details(
+                "m-unknown",
+                "unrated",
+                1_000,
+            ))
+            .unwrap(),
+            |_, _, _| {},
+        )
+        .await
+        .unwrap();
+        poller.post_match = Some(PostMatch {
+            match_id: "m-unknown".into(),
+            competitive: None,
+            due: Instant::now(),
+            attempt: 1,
+        });
+        poller.post_match_check(&h.session).await;
+        assert!(poller.post_match.is_none(), "done: landed as unrated");
+        assert!(
+            lock(&h.st.live).synced.contains(ME),
+            "no re-sync of the user"
+        );
+
+        // Unknown and not stored yet: still waits (re-syncs the user).
+        poller.post_match = Some(PostMatch {
+            match_id: "m-not-yet".into(),
+            competitive: None,
+            due: Instant::now(),
+            attempt: 0,
+        });
+        poller.post_match_check(&h.session).await;
+        poller.stop_worker();
+        assert!(poller.post_match.is_some(), "waits for it");
+    }
+
+    #[tokio::test]
     async fn a_match_landed_by_the_last_re_sync_still_re_syncs_the_party() {
         // Review M3, rules review: the fifth (last) re-sync of the user is the
         // one that stores the match's RR row; one more check follows it and
@@ -3651,7 +3706,7 @@ mod tests {
         }
         poller.post_match = Some(PostMatch {
             match_id: "m-late".into(),
-            competitive: false,
+            competitive: Some(false),
             due: Instant::now(),
             attempt: POST_MATCH_DELAYS.len() - 1,
         });
@@ -3679,7 +3734,7 @@ mod tests {
         let mut poller = Poller::held(h.st.clone());
         poller.post_match = Some(PostMatch {
             match_id: "m1".into(),
-            competitive: true,
+            competitive: Some(true),
             due: Instant::now(),
             attempt: 0,
         });
@@ -3705,7 +3760,7 @@ mod tests {
         synced_lobby(&h);
         poller.post_match = Some(PostMatch {
             match_id: "m-ended".into(),
-            competitive: true,
+            competitive: Some(true),
             due: Instant::now(),
             attempt: 0,
         });
@@ -4432,9 +4487,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_new_match_starting_clears_the_more_information_requests() {
-        // R216: the states last from one match start to the next: a tick
-        // inside a match, or back in the menus, keeps them.
+    async fn the_match_ending_clears_the_more_information_requests() {
+        // R222: the unlocks last for the match: a tick inside it keeps them,
+        // its end clears them.
         let h = harness().await;
         let presence = switchable_presence(&h, "INGAME", "unrated").await;
         let mut poller = Poller::held(h.st.clone());
@@ -4450,10 +4505,102 @@ mod tests {
         assert!(asked(&h.st), "still the same match");
         *presence.lock().unwrap() = ("MENUS".into(), "unrated".into());
         poller.presence_tick(&h.session).await.unwrap();
-        assert!(asked(&h.st), "the recap keeps them");
-        *presence.lock().unwrap() = ("PREGAME".into(), "unrated".into());
+        assert!(!asked(&h.st), "the match ended");
+    }
+
+    #[tokio::test]
+    async fn a_new_match_from_the_menus_clears_the_more_information_requests() {
+        // R222: a player unlocked between matches (from the recap) is locked
+        // again once the next match starts.
+        let h = harness().await;
+        let presence = switchable_presence(&h, "MENUS", "competitive").await;
+        let mut poller = Poller::held(h.st.clone());
+        poller.stage = Stage::Menus;
+        poller.presence_stage = Stage::Menus;
+        poller.party_key = mocked_party_key();
+        lock(&h.st.live).stage = Stage::Menus;
+        let asked = |st: &AppState| st.more_info_snapshot().contains_key("someone");
+        h.st.more_info_update(|r| r.request("someone", 0));
+
         poller.presence_tick(&h.session).await.unwrap();
-        assert!(!asked(&h.st), "a new match");
+        assert!(asked(&h.st), "still between matches");
+        *presence.lock().unwrap() = ("PREGAME".into(), "competitive".into());
+        poller.presence_tick(&h.session).await.unwrap();
+        assert!(!asked(&h.st), "a new match started");
+    }
+
+    #[tokio::test]
+    async fn a_dodge_back_to_the_lobby_does_not_sync_the_party_again() {
+        // Approved 2026-12-15: Agent Select back to the menus with no match
+        // played changes nobody's data, so the party is not asked again.
+        // A match that ended still resets (the next test below).
+        let h = harness().await;
+        let comp = format!("/mmr/v1/players/{ME}/competitiveupdates");
+        let comp_calls =
+            |reqs: Vec<wiremock::Request>| reqs.iter().filter(|r| r.url.path() == comp).count();
+        let mut poller = Poller::new(h.st.clone());
+        poller.stage = Stage::Menus;
+        synced_lobby(&h);
+        lock(&h.st.live).synced.insert("mate".into());
+        poller
+            .change_stage(&h.session, Stage::Pregame, None)
+            .await
+            .unwrap();
+        let before = comp_calls(requests(&h.server).await);
+        poller
+            .change_stage(&h.session, Stage::Menus, None)
+            .await
+            .unwrap();
+        sleep(Duration::from_millis(300)).await;
+        {
+            let live = lock(&h.st.live);
+            assert!(live.synced.contains(ME), "the user stays synced");
+            assert!(live.synced.contains("mate"), "the party stays synced");
+        }
+        assert_eq!(comp_calls(requests(&h.server).await), before, "no re-sync");
+
+        // A finished match is different: back in the lobby, all is stale.
+        poller
+            .change_stage(&h.session, Stage::Pregame, None)
+            .await
+            .unwrap();
+        poller
+            .change_stage(&h.session, Stage::Ingame, None)
+            .await
+            .unwrap();
+        poller.stop_worker();
+        lock(&h.st.live).synced.insert("mate".into());
+        poller
+            .change_stage(&h.session, Stage::Menus, None)
+            .await
+            .unwrap();
+        poller.stop_worker();
+        assert!(
+            !lock(&h.st.live).synced.contains("mate"),
+            "reset after a match"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_dodge_clears_the_more_information_requests() {
+        // R222: Agent Select back to the menus (a dodge) ends the lock too;
+        // Agent Select going on to the match keeps it.
+        let h = harness().await;
+        let presence = switchable_presence(&h, "PREGAME", "competitive").await;
+        let mut poller = Poller::held(h.st.clone());
+        poller.stage = Stage::Pregame;
+        poller.presence_stage = Stage::Pregame;
+        poller.party_key = mocked_party_key();
+        lock(&h.st.live).stage = Stage::Pregame;
+        lock(&h.st.live).in_match = true;
+        let asked = |st: &AppState| st.more_info_snapshot().contains_key("someone");
+        h.st.more_info_update(|r| r.request("someone", 0));
+
+        poller.presence_tick(&h.session).await.unwrap();
+        assert!(asked(&h.st), "still in Agent Select");
+        *presence.lock().unwrap() = ("MENUS".into(), "competitive".into());
+        poller.presence_tick(&h.session).await.unwrap();
+        assert!(!asked(&h.st), "dodged");
     }
 
     #[tokio::test]
@@ -4521,7 +4668,7 @@ mod tests {
         let mut poller = Poller::held(h.st.clone());
         poller.post_match = Some(PostMatch {
             match_id: "m1".into(),
-            competitive: true,
+            competitive: Some(true),
             due: Instant::now(),
             attempt: 0,
         });
@@ -4551,7 +4698,7 @@ mod tests {
         let mut poller = Poller::held(h.st.clone());
         poller.post_match = Some(PostMatch {
             match_id: "m1".into(),
-            competitive: true,
+            competitive: Some(true),
             due: Instant::now(),
             attempt: 0,
         });
@@ -4594,7 +4741,10 @@ mod tests {
             Some("m-live"),
             "the post-match re-sync"
         );
-        assert!(poller.post_match.as_ref().is_some_and(|p| p.competitive));
+        assert!(poller
+            .post_match
+            .as_ref()
+            .is_some_and(|p| p.competitive == Some(true)));
         assert!(lock(&h.st.live).match_end_ms.is_some(), "its names fill");
     }
 

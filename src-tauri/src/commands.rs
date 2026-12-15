@@ -35,7 +35,9 @@ use serde::Serialize;
 use tauri::State;
 
 use opd1_core::db::repo::NameAsk;
-use opd1_core::model::{DisplayName, Field, LiveState, MatchDetailsView, MyStats, PlayerDetails};
+use opd1_core::model::{
+    DisplayName, Field, LiveState, MatchDetailsView, MyStats, PlayerDetails, ProfileScope,
+};
 use opd1_core::presence::Stage;
 use opd1_core::stats::act_label;
 use opd1_core::wire::MoreInfoMap;
@@ -150,6 +152,9 @@ pub(crate) async fn player_details_with(
         return Err("invalid player id".into());
     }
     let (st, puuid) = (st.clone(), puuid.to_string());
+    // R222: the open's mode decides the page's matches (`profile_scope`), so
+    // it is on record before the build.
+    st.note_details_open(&puuid, !auto_sync);
 
     // Marked before the build, so the answer itself has the resolving keys
     // absent (R97).
@@ -179,10 +184,14 @@ pub(crate) async fn player_details_with(
     }
     // R216: from Live, another player's page asks Riot nothing until their
     // `Request more information` (its sync queues the names then).
+    // R222: nor does the user's own page (its matches come from the live
+    // sync and the backfill, at connect and after each match), nor a member
+    // of the user's party (their page stays on their last 5).
     let session = st.session();
-    let syncs = auto_sync || session.as_ref().is_some_and(|s| s.self_puuid() == puuid);
+    let own = session.as_ref().is_some_and(|s| s.self_puuid() == puuid);
+    let syncs = auto_sync && !own && st.profile_scope(&puuid) == ProfileScope::Act20;
     // R150: the names this page shows as missing, asked between matches.
-    if syncs {
+    if syncs || own {
         st.queue_name_fill(details_asks(&details));
     }
 
@@ -192,7 +201,9 @@ pub(crate) async fn player_details_with(
     }
 
     if let Some(session) = session {
-        if syncs && st.claim_details_sync(&puuid) {
+        // A failed sync of this player waits out its backoff first (user,
+        // 2026-12-15).
+        if syncs && !st.details_sync_backing_off(&puuid) && st.claim_details_sync(&puuid) {
             let puuid = puuid.clone();
             let st = st.clone();
             tauri::async_runtime::spawn(async move {
@@ -216,7 +227,8 @@ pub(crate) const DETAILS_HOLD_RERUNS: u32 = 3;
 /// may try at once instead of waiting out the 120 s. After a hold the sync
 /// runs again once the hold is over (`slack` after it), but only while this
 /// player's page is still the open one, and at most [`DETAILS_HOLD_RERUNS`]
-/// times. A failure is not run again by itself (the next open does).
+/// times. A failure is not run again by itself (the next open does, once
+/// its backoff is over: `note_details_sync_failed`).
 pub(crate) async fn details_sync_job(
     st: Arc<AppState>,
     session: Arc<RiotSession>,
@@ -237,6 +249,7 @@ pub(crate) async fn details_sync_job(
                 return;
             }
             DetailsSync::Failed => {
+                st.note_details_sync_failed(&puuid);
                 st.release_details_sync(&puuid);
                 return;
             }

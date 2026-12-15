@@ -194,6 +194,24 @@ pub fn build(input: MyStatsInput) -> MyStats {
     }
 }
 
+/// R222: the Maps table over exactly `matches` (no act filter), most played
+/// first: a profile's last-5 view. `map_id` as in [`MyStatsInput::matches`].
+pub fn maps_table(matches: &[CompMatchRow]) -> Vec<StatRow> {
+    let played: Vec<Played> = matches
+        .iter()
+        .map(|row| Played {
+            row,
+            result: match_result(&row.team_id, row.winning_team.as_deref()),
+            placement: is_placement(row),
+            weekday: 0,
+            daypart: 0,
+        })
+        .collect();
+    table(&played, |m| {
+        Some(m.map_id.as_str()).filter(|id| !id.is_empty())
+    })
+}
+
 // ---------------------------------------------------------------------
 // per-match view + running totals
 // ---------------------------------------------------------------------

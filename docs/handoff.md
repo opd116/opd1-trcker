@@ -4,6 +4,25 @@
 
 Read `AGENTS.md`, `CLAUDE.md`, then the relevant user requirements and decisions. No agent plugin, external design folder or special handoff command is required.
 
+## Profile stats lock (R222) and 3 request fixes - 2026-12-15
+
+- **User request:** the R216 button looked useless (2026-12-09); the user's plan (2026-12-15): Live row stays last 5; profile from Live shows the last 5 with K/D and HS% hidden under a lock (`Show last 20 matches stats`, current act's 20); lock resets when the match ends or on a dodge; party members last 5, no lock; own page act 20 without syncing on open; Average ACS removed; a mark for the user's and party's rows (two designs sent, waiting for the choice). Also approved: 3 request fixes. R223: suggestions 2, 3, 4, 7, 8 cancelled for good.
+- **Branch:** `claude/project-thread-5ynjgq` (from `claude/project-thread-q6ch15`; main, with PR 22 and PR 23 merged, merged in).
+- **Rust:** `PlayerDetails.scope` (`last5` | `act20`), `AppState::profile_scope` / `note_details_open` / `is_self_party_member`; `details::build` and `v2/profile.rs` build recent, teammates, maps and hero stats from the scope (`store::last_comp_maps`, `last_hero_stats`, `mystats::maps_table`); a done request rebuilds the open page; `poll.rs` resets the requests at match end, on a dodge and at a new match; the own page never syncs on open.
+- **Request fixes:** a dodge (Pregame -> Menus) no longer resets the synced set (rows are still reread from the DB); a failed History/Saved profile sync backs off 15 s doubling to 2 min (`note_details_sync_failed`); the post-match follow-up with an unknown queue ends once the match is stored as non-competitive (`match_landed(.., None)`).
+- **UI:** `RankCard` draws locked K/D and HS% as blurred stand-ins; the drawer's lock strip (text + button, busy / failed / retry states from `moreButton`); no Avg ACS; DEV demo answers the scope (new scene `ingame-myparty`).
+- **Tests changed on purpose:** the own-page test now expects no sync; dodge name tests expect no new name-service ask; the new-match reset test became match-end, dodge and new-match-from-menus tests. New tests for every change above.
+- **Verification (local):** cargo fmt / clippy / workspace tests green (opd1-trcker lib 692); `ui` check, Vitest 724, Playwright 375 passed / 37 visual skipped; build clean. Rules review: two follow-ups fixed (party member's last-5 K/D shown; new-match reset test).
+- **Next:** the user picks the party mark (A: red edge + tint, B: red frame + red name; shots in `/mnt/project-files/shots-2026-12-15-lock/`), then build it, regenerate references, installer, Windows test. No merge without the user's word.
+
+## Review fixes, UI part - 2026-12-08
+
+- **User request:** Step 2 of the 2026-12-08 run plan, UI thread: fix the `ui/` findings of `docs/review-2026-12.md` (PR #21), test first; the Rust thread owns `src-tauri/` and `crates/`.
+- **Done (branch `claude/project-thread-11ov0o`):** L8 the profile subtitle's remembered-name note follows the name's source: `seen` (a name-service answer) says ` · name seen before`, match sources keep ` · name remembered from an earlier match` (`ui/src/lib/profile.ts` `rememberedNote`). L13 `vite build` fails when the gzipped UI passes its byte budget: startup JS 65,000 B, startup CSS 9,300 B, all JS + CSS 150,000 B (~8% over today's 59,727 / 8,520 / 138,440), `ui/src/lib/bundleBudget.ts` + a build-only plugin in `ui/vite.config.ts`; proved by building once with a budget below today's size (the build stopped with the three overruns).
+- **Left to the backend thread (their code is Rust):** M5 (names after a request whose drawer closed, `commands.rs`), L1/L5 (R216 state resets, `poll.rs`), L2 (party colours, `crates/core/src/party.rs` / `state.rs`), L6 (drawer rebuilt every 3 s, `poll.rs` / `details.rs`), L3, L4. S7 (`Hidden player` wording) stays a suggestion.
+- **No visual change:** no Compact reference shows a `seen` name in the profile, so the references are untouched.
+- **Verification (local, Linux):** svelte-check 0/0; Vitest 722 passed; Playwright 375 passed / 37 skipped (visual, CI-only); UI build within budget.
+
 ## Review fixes, Rust backend - 2026-12-08
 
 - **User request:** Step 2 of the 2026-12-08 run plan: fix the findings of `docs/review-2026-12.md` (PR 21) whose code is in `src-tauri/` and `crates/`, test first. Branch `claude/project-thread-i4t2lh`; the UI thread (PR 22) took L8 and L13.
@@ -16,24 +35,6 @@ Read `AGENTS.md`, `CLAUDE.md`, then the relevant user requirements and decisions
 - **Not done:** L1's Deathmatch sub-case (Range with `deathmatch` selected and a presence without the Range fields: needs one extra core-game call per Deathmatch; rare, real presences carry the fields). L10 (a native startup error message: UI, suggestion S2). L11 (per-tick presence decode, lockfile read per call, raw-capture memory: small, a refactor; suggestion).
 - **Verification (local, Linux):** cargo fmt / clippy `-D warnings` / test workspace green (opd1-trcker lib 680). Rules review: two follow-ups (M3 last attempt, M4 scoreboard), both fixed with tests.
 - **Next:** CI on the exact head and the Windows test run (H1's test); the combined installer of Step 3; the user's Windows check: opening the app again while it sits in the tray shows the same window (no second tray icon), recap after a client restart at match end, party colours steady.
-
-## Review fixes, UI part - 2026-12-08
-
-- **User request:** Step 2 of the 2026-12-08 run plan, UI thread: fix the `ui/` findings of `docs/review-2026-12.md` (PR #21), test first; the Rust thread owns `src-tauri/` and `crates/`.
-- **Done (branch `claude/project-thread-11ov0o`):** L8 the profile subtitle's remembered-name note follows the name's source: `seen` (a name-service answer) says ` · name seen before`, match sources keep ` · name remembered from an earlier match` (`ui/src/lib/profile.ts` `rememberedNote`). L13 `vite build` fails when the gzipped UI passes its byte budget: startup JS 65,000 B, startup CSS 9,300 B, all JS + CSS 150,000 B (~8% over today's 59,727 / 8,520 / 138,440), `ui/src/lib/bundleBudget.ts` + a build-only plugin in `ui/vite.config.ts`; proved by building once with a budget below today's size (the build stopped with the three overruns).
-- **Left to the backend thread (their code is Rust):** M5 (names after a request whose drawer closed, `commands.rs`), L1/L5 (R216 state resets, `poll.rs`), L2 (party colours, `crates/core/src/party.rs` / `state.rs`), L6 (drawer rebuilt every 3 s, `poll.rs` / `details.rs`), L3, L4. S7 (`Hidden player` wording) stays a suggestion.
-- **No visual change:** no Compact reference shows a `seen` name in the profile, so the references are untouched.
-- **Verification (local, Linux):** svelte-check 0/0; Vitest 722 passed; Playwright 375 passed / 37 skipped (visual, CI-only); UI build within budget.
-## Profile stats lock (R222) and 3 request fixes - 2026-12-15
-
-- **User request:** the R216 button looked useless (2026-12-09); the user's plan (2026-12-15): Live row stays last 5; profile from Live shows the last 5 with K/D and HS% hidden under a lock (`Show last 20 matches stats`, current act's 20); lock resets when the match ends or on a dodge; party members last 5, no lock; own page act 20 without syncing on open; Average ACS removed; a mark for the user's and party's rows (two designs sent, waiting for the choice). Also approved: 3 request fixes. R223: suggestions 2, 3, 4, 7, 8 cancelled for good.
-- **Branch:** `claude/project-thread-5ynjgq` (from `claude/project-thread-q6ch15` = PR 22 + PR 23, with main merged in).
-- **Rust:** `PlayerDetails.scope` (`last5` | `act20`), `AppState::profile_scope` / `note_details_open` / `is_self_party_member`; `details::build` and `v2/profile.rs` build recent, teammates, maps and hero stats from the scope (`store::last_comp_maps`, `last_hero_stats`, `mystats::maps_table`); a done request rebuilds the open page; `poll.rs` resets the requests at match end, on a dodge and at a new match; the own page never syncs on open.
-- **Request fixes:** a dodge (Pregame -> Menus) no longer resets the synced set (rows are still reread from the DB); a failed History/Saved profile sync backs off 15 s doubling to 2 min (`note_details_sync_failed`); the post-match follow-up with an unknown queue ends once the match is stored as non-competitive (`match_landed(.., None)`).
-- **UI:** `RankCard` draws locked K/D and HS% as blurred stand-ins; the drawer's lock strip (text + button, busy / failed / retry states from `moreButton`); no Avg ACS; DEV demo answers the scope (new scene `ingame-myparty`).
-- **Tests changed on purpose:** the own-page test now expects no sync; dodge name tests expect no new name-service ask; the new-match reset test became match-end, dodge and new-match-from-menus tests. New tests for every change above.
-- **Verification (local):** cargo fmt / clippy / workspace tests green (opd1-trcker lib 692); `ui` check, Vitest 724, Playwright 375 passed / 37 visual skipped; build clean. Rules review: two follow-ups fixed (party member's last-5 K/D shown; new-match reset test).
-- **Next:** the user picks the party mark (A: red edge + tint, B: red frame + red name; shots in `/mnt/project-files/shots-2026-12-15-lock/`), then build it, regenerate references, installer, Windows test. No merge without the user's word.
 
 ## Approved suggestions 1, 5, 6 (R221) - 2026-12-11
 

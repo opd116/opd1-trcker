@@ -1533,6 +1533,50 @@ async fn an_open_profile_of_a_hidden_player_turns_plain_when_the_match_ends() {
 }
 
 #[tokio::test]
+async fn an_open_once_hidden_profile_follows_a_deathmatch_with_no_roster_change() {
+    // R221 + R41: a Deathmatch keeps the Lobby view, so no roster is
+    // applied when it starts or ends; the open header still follows it
+    // (the remembered style during the match, plain after it).
+    let h = harness().await;
+    save_seen_name(&h.st, HIDDEN, "RealName", "OLD", now_ms()).await;
+    let mut poller = Poller::new(h.st.clone());
+    show(&mut poller, &h, Stage::Menus, vec![roster(ME, false)]).await;
+    lock(&h.st.live).seen_hidden.insert(HIDDEN.into(), None);
+    let open = crate::commands::player_details_for(&h.st, HIDDEN)
+        .await
+        .unwrap();
+    let plain = Field::Value(DisplayName::Visible {
+        name: "RealName".into(),
+        tag: "OLD".into(),
+    });
+    assert_eq!(open.card.name, plain);
+    let last = |h: &Harness| h.rec.details.lock().unwrap().last().cloned();
+
+    lock(&h.st.live).in_match = true; // the Deathmatch begins
+    crate::details::refresh_open_if_header_flips(&h.st).await;
+    let during = last(&h).expect("rebuilt when the match began");
+    assert!(
+        matches!(
+            during.card.name,
+            Field::Value(DisplayName::Remembered { .. })
+        ),
+        "{:?}",
+        during.card.name
+    );
+    let events = h.rec.details.lock().unwrap().len();
+    crate::details::refresh_open_if_header_flips(&h.st).await;
+    assert_eq!(
+        h.rec.details.lock().unwrap().len(),
+        events,
+        "no rebuild on an unchanged tick"
+    );
+
+    lock(&h.st.live).in_match = false; // it ends
+    crate::details::refresh_open_if_header_flips(&h.st).await;
+    assert_eq!(last(&h).unwrap().card.name, plain);
+}
+
+#[tokio::test]
 async fn a_hidden_player_who_left_the_screen_shows_the_known_name_between_matches() {
     // HIDDEN is incognito in the user's Agent Select; the user opens their
     // Details, then a dodge takes them off the screen before a rebuild.

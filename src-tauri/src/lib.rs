@@ -27,12 +27,11 @@ mod pipeline_tests;
 mod poll;
 mod rank_retry;
 mod roster;
+mod startup_notice;
 mod state;
 mod store;
 mod sync;
 mod v2;
-// Kept after `v2`, on a line of its own.
-mod startup_notice;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

@@ -268,6 +268,42 @@ pub fn resolve_skins_in_background(st: &Arc<AppState>, puuid: &str, guard: SkinR
     });
 }
 
+/// R221: whether the open profile of `puuid`, a player seen hidden and off
+/// the live screen, shows a header the stage has since flipped
+/// ([`offscreen_card`]): between matches a remembered name turns plain,
+/// during a match a plain one turns back. A header with no name known stays
+/// as it is (a names-fill answer rebuilds the page by itself). Cheap when it
+/// is not such a player: one lock, no copy of the page.
+fn header_flips(st: &AppState, puuid: &str) -> bool {
+    let between = {
+        let live = lock(&st.live);
+        if !live.seen_hidden.contains_key(puuid)
+            || live.slots.iter().any(|s| s.roster.puuid == puuid)
+        {
+            return false;
+        }
+        live.between_matches()
+    };
+    st.open_details_of(puuid)
+        .is_some_and(|d| match &d.card.name {
+            Field::Value(DisplayName::Remembered { .. }) => between,
+            Field::Value(DisplayName::Visible { .. }) => !between,
+            _ => false,
+        })
+}
+
+/// R221 + R41: called at every presence tick. A Deathmatch keeps the Lobby
+/// view, so no roster is applied when it starts or ends; an open profile of
+/// a player seen hidden still follows it ([`header_flips`]).
+pub async fn refresh_open_if_header_flips(st: &Arc<AppState>) {
+    let Some(puuid) = st.open_details_puuid() else {
+        return;
+    };
+    if header_flips(st, &puuid) {
+        refresh(st, &puuid).await;
+    }
+}
+
 /// The live screen just changed (a roster was applied, or pre-game
 /// loadouts were merged): rebuilds the open Player Details when that player
 /// is on the new roster, so a snapshot taken at the click never outlives
@@ -288,32 +324,14 @@ pub async fn refresh_open_after_live_change(st: &Arc<AppState>) {
     if !on_screen.contains(&puuid) {
         // Not on the roster: nothing changed for them, unless their Top 3
         // holds someone who is on it now, or who was shown hidden (R18: who
-        // is hidden on screen decides how a teammate shows), or they were
-        // shown hidden themselves (R221: their header follows the stage,
-        // `offscreen_card`).
-        // Rebuilt only when the stage flipped what their header shows (Agent
-        // Select re-polls every 3 s).
-        let (seen_hidden, between) = {
-            let live = lock(&st.live);
-            (
-                live.seen_hidden.contains_key(&puuid),
-                live.between_matches(),
-            )
-        };
-        let touched = st.open_details_of(&puuid).is_some_and(|d| {
-            // Between matches a remembered header turns plain; during a match
-            // a plain one turns back. A header with no name known stays as
-            // it is (a names-fill answer rebuilds the page by itself).
-            let flips = match &d.card.name {
-                Field::Value(DisplayName::Remembered { .. }) => between,
-                Field::Value(DisplayName::Visible { .. }) => !between,
-                _ => false,
-            };
-            (seen_hidden && flips)
-                || d.top_teammates.iter().any(|t| {
+        // is hidden on screen decides how a teammate shows), or the stage
+        // flipped what their own header shows (R221, [`header_flips`]).
+        let touched = header_flips(st, &puuid)
+            || st.open_details_of(&puuid).is_some_and(|d| {
+                d.top_teammates.iter().any(|t| {
                     on_screen.contains(&t.puuid) || !matches!(t.name, DisplayName::Visible { .. })
                 })
-        });
+            });
         if touched {
             refresh(st, &puuid).await;
         }

@@ -151,6 +151,13 @@ impl Registry {
         had
     }
 
+    /// R221: `puuid`'s request is done (its profile shows the act's stats).
+    pub fn is_done(&self, puuid: &str) -> bool {
+        self.entries
+            .get(puuid)
+            .is_some_and(|e| e.state == MoreInfoState::Done)
+    }
+
     pub fn epoch(&self) -> u64 {
         self.epoch
     }
@@ -190,7 +197,15 @@ async fn worker(st: Arc<AppState>) {
             short(&puuid),
             if ok { "done" } else { "failed" }
         );
-        st.more_info_update(|r| ((), r.finish(&puuid, epoch, ok, now_ms())));
+        let recorded = st.more_info_update(|r| {
+            let recorded = r.finish(&puuid, epoch, ok, now_ms());
+            (recorded, recorded)
+        });
+        // R221: done, the open profile moves from its last 5 to the act's
+        // matches (`AppState::profile_scope` reads the registry).
+        if ok && recorded {
+            crate::details::refresh(&st, &puuid).await;
+        }
     }
 }
 

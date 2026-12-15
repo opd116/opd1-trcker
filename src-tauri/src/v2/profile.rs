@@ -5,10 +5,12 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use opd1_core::db::repo::Repo;
+use opd1_core::model::ProfileScope;
 use opd1_core::presence::Stage;
 use opd1_core::wire::{LiveMates, ProfileExtras};
 
 use super::AppStateRef;
+use crate::details::PROFILE_LAST5;
 use crate::state::{lock, now_ms, AppState};
 
 /// How many maps the drawer lists (most played first).
@@ -30,7 +32,7 @@ pub async fn profile_extras(
 ///   act is known.
 /// - `live_mates`: for each of the player's recent competitive matches (the
 ///   same [`crate::sync::RECENT_COUNT`] newest that Player Details' `recent`
-///   lists), the players of the current live roster (the user included,
+///   lists, 5 in the R221 last-5 view), the players of the current live roster (the user included,
 ///   unless the profile is the user's) who were in that stored match. Only
 ///   matches with at least one such player are listed; none unless a match is
 ///   live (Agent Select, In Game): in the menus or closed there is no "your
@@ -54,13 +56,20 @@ pub async fn build(st: &Arc<AppState>, puuid: String) -> Result<ProfileExtras, S
     };
     let assets = st.assets.clone();
     let p = puuid.clone();
+    let scope = st.profile_scope(&puuid);
     let (maps, live_mates) = st
         .db(move |repo| {
             let lookup = |path: &str| {
                 crate::roster::map_uuid(path, |x| assets.map_uuid_for_path(x).ok().flatten())
             };
-            let maps = match act {
-                Some(act) => {
+            let maps = match (scope, act) {
+                // R221: the last-5 view's maps are its 5 matches'.
+                (ProfileScope::Last5, _) => {
+                    let mut maps = crate::store::last_comp_maps(repo, &p, PROFILE_LAST5, &lookup)?;
+                    maps.truncate(PROFILE_MAPS);
+                    maps
+                }
+                (ProfileScope::Act20, Some(act)) => {
                     let mut maps = crate::store::load_my_stats(
                         repo,
                         &p,
@@ -74,9 +83,13 @@ pub async fn build(st: &Arc<AppState>, puuid: String) -> Result<ProfileExtras, S
                     maps.truncate(PROFILE_MAPS);
                     maps
                 }
-                None => Vec::new(),
+                (ProfileScope::Act20, None) => Vec::new(),
             };
-            Ok((maps, live_mates(repo, &p, &on_screen)?))
+            let window = match scope {
+                ProfileScope::Last5 => PROFILE_LAST5,
+                ProfileScope::Act20 => crate::sync::RECENT_COUNT,
+            };
+            Ok((maps, live_mates(repo, &p, &on_screen, window)?))
         })
         .await
         .ok_or_else(|| "database unavailable".to_string())?;
@@ -93,11 +106,12 @@ fn live_mates(
     repo: &Repo,
     puuid: &str,
     on_screen: &HashSet<String>,
+    window: u32,
 ) -> rusqlite::Result<Vec<LiveMates>> {
     if on_screen.is_empty() {
         return Ok(Vec::new());
     }
-    let recent = repo.comp_matches(puuid, i64::MIN..i64::MAX, crate::sync::RECENT_COUNT)?;
+    let recent = repo.comp_matches(puuid, i64::MIN..i64::MAX, window)?;
     // One primary-key range read per match (`match_players(match_id, puuid)`).
     let mut stmt = repo
         .conn()

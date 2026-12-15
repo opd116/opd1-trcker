@@ -431,6 +431,19 @@ pub fn recent_matches(
     Ok(rows.iter().map(match_summary).collect())
 }
 
+/// R221: the Maps table over `puuid`'s newest `n` competitive matches (any
+/// act): a profile's last-5 view.
+pub fn last_comp_maps(
+    repo: &Repo,
+    puuid: &str,
+    n: u32,
+    map_uuid: &dyn Fn(&str) -> Option<String>,
+) -> Result<Vec<opd1_core::model::StatRow>> {
+    let mut rows = repo.comp_matches(puuid, i64::MIN..i64::MAX, n)?;
+    to_map_uuids(&mut rows, map_uuid);
+    Ok(opd1_core::mystats::maps_table(&rows))
+}
+
 /// R116: Player Details' hero K/D and HS% — pooled over `puuid`'s
 /// [`TEAMMATE_WINDOW`] (20) newest current-act (`start_ms >= act_start_ms`)
 /// competitive matches, the window the Details sync fetches for Top 3, so it

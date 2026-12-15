@@ -1011,7 +1011,7 @@ impl Poller {
         // R137: the raw presence, not the view — a free-for-all match keeps
         // the Lobby view (R41) but is still a match. Set before any stage
         // change below starts a worker.
-        let (match_started, end_before) = {
+        let (match_started, end_before, was_in_match) = {
             let mut live = lock(&self.st.live);
             let was_in_match = live.in_match;
             let end_before = live.match_end_ms;
@@ -1021,8 +1021,14 @@ impl Poller {
                 // one that ended before it is history.
                 live.match_end_ms = None;
             }
-            (live.in_match && !was_in_match, end_before)
+            (live.in_match && !was_in_match, end_before, was_in_match)
         };
+        // R221: the match is over, or Agent Select was dodged: the profiles'
+        // last-20 unlocks go back to locked until the player is met again.
+        // The Range is no match (its presence reads as the menus; seen only
+        // through core-game it never set `in_match`).
+        let match_left = (was_in_match && presence.stage == Stage::Menus && !self.in_range)
+            || dropped_end.is_some();
         // R216: a new match: the profiles' `Request more information` starts
         // over (every player may have played since). A reconnect leaves the
         // last stage Closed and clears `in_match`: the first presence after
@@ -1107,8 +1113,10 @@ impl Poller {
             let mut live = lock(&self.st.live);
             live.in_match = false;
             live.match_end_ms = end_before;
-        } else if new_match {
+        } else if new_match || match_left {
             self.st.reset_more_info();
+            // R221: an open profile goes back to its last-5 view.
+            crate::details::refresh_open(&self.st).await;
         }
         if match_ended {
             // R189: a free-for-all's end is the user's match end too: the
@@ -4430,9 +4438,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_new_match_starting_clears_the_more_information_requests() {
-        // R216: the states last from one match start to the next: a tick
-        // inside a match, or back in the menus, keeps them.
+    async fn the_match_ending_clears_the_more_information_requests() {
+        // R221: the unlocks last for the match: a tick inside it keeps them,
+        // its end clears them.
         let h = harness().await;
         let presence = switchable_presence(&h, "INGAME", "unrated").await;
         let mut poller = Poller::held(h.st.clone());
@@ -4448,10 +4456,29 @@ mod tests {
         assert!(asked(&h.st), "still the same match");
         *presence.lock().unwrap() = ("MENUS".into(), "unrated".into());
         poller.presence_tick(&h.session).await.unwrap();
-        assert!(asked(&h.st), "the recap keeps them");
-        *presence.lock().unwrap() = ("PREGAME".into(), "unrated".into());
+        assert!(!asked(&h.st), "the match ended");
+    }
+
+    #[tokio::test]
+    async fn a_dodge_clears_the_more_information_requests() {
+        // R221: Agent Select back to the menus (a dodge) ends the lock too;
+        // Agent Select going on to the match keeps it.
+        let h = harness().await;
+        let presence = switchable_presence(&h, "PREGAME", "competitive").await;
+        let mut poller = Poller::held(h.st.clone());
+        poller.stage = Stage::Pregame;
+        poller.presence_stage = Stage::Pregame;
+        poller.party_key = mocked_party_key();
+        lock(&h.st.live).stage = Stage::Pregame;
+        lock(&h.st.live).in_match = true;
+        let asked = |st: &AppState| st.more_info_snapshot().contains_key("someone");
+        h.st.more_info_update(|r| r.request("someone", 0));
+
         poller.presence_tick(&h.session).await.unwrap();
-        assert!(!asked(&h.st), "a new match");
+        assert!(asked(&h.st), "still in Agent Select");
+        *presence.lock().unwrap() = ("MENUS".into(), "competitive".into());
+        poller.presence_tick(&h.session).await.unwrap();
+        assert!(!asked(&h.st), "dodged");
     }
 
     #[tokio::test]

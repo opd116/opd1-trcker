@@ -35,7 +35,9 @@ use serde::Serialize;
 use tauri::State;
 
 use opd1_core::db::repo::NameAsk;
-use opd1_core::model::{DisplayName, Field, LiveState, MatchDetailsView, MyStats, PlayerDetails};
+use opd1_core::model::{
+    DisplayName, Field, LiveState, MatchDetailsView, MyStats, PlayerDetails, ProfileScope,
+};
 use opd1_core::presence::Stage;
 use opd1_core::stats::act_label;
 use opd1_core::wire::MoreInfoMap;
@@ -150,6 +152,9 @@ pub(crate) async fn player_details_with(
         return Err("invalid player id".into());
     }
     let (st, puuid) = (st.clone(), puuid.to_string());
+    // R221: the open's mode decides the page's matches (`profile_scope`), so
+    // it is on record before the build.
+    st.note_details_open(&puuid, !auto_sync);
 
     // Marked before the build, so the answer itself has the resolving keys
     // absent (R97).
@@ -179,10 +184,14 @@ pub(crate) async fn player_details_with(
     }
     // R216: from Live, another player's page asks Riot nothing until their
     // `Request more information` (its sync queues the names then).
+    // R221: nor does the user's own page (its matches come from the live
+    // sync and the backfill, at connect and after each match), nor a member
+    // of the user's party (their page stays on their last 5).
     let session = st.session();
-    let syncs = auto_sync || session.as_ref().is_some_and(|s| s.self_puuid() == puuid);
+    let own = session.as_ref().is_some_and(|s| s.self_puuid() == puuid);
+    let syncs = auto_sync && !own && st.profile_scope(&puuid) == ProfileScope::Act20;
     // R150: the names this page shows as missing, asked between matches.
-    if syncs {
+    if syncs || own {
         st.queue_name_fill(details_asks(&details));
     }
 

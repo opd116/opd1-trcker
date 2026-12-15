@@ -506,18 +506,36 @@ pub struct EncounterDetailRow {
     pub self_tier: Option<u8>,
 }
 
+/// R221: which matches a Player Details page is built from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ProfileScope {
+    /// The player's newest 5 stored competitive matches (any act), as on
+    /// their Live row: a profile opened from Live before its last-20 stats
+    /// are unlocked, and the user's own party members always.
+    Last5,
+    /// The current act's competitive matches (K/D and HS% over the newest
+    /// 20), the recent list up to 8: every other page.
+    #[default]
+    Act20,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayerDetails {
     pub card: PlayerCard,
+    /// R221: the matches this page was built from.
+    pub scope: ProfileScope,
     /// Up to 8, newest first (CLAUDE.md: "3 shown ... Show More reveals
-    /// more, up to 8 total").
+    /// more, up to 8 total"); up to 5 in the [`ProfileScope::Last5`] view.
     pub recent: Vec<MatchSummary>,
     pub top_teammates: Vec<TeammateSummary>,
     pub loadout: Loadout,
     pub encounters: Vec<EncounterDetailRow>,
     /// R116: the hero's K/D over the player's most recent (up to 20)
     /// competitive matches of the current act; `null` when there is none.
+    /// R221: in the [`ProfileScope::Last5`] view always `null` (the page
+    /// shows it locked, never a last-5 figure).
     pub hero_kd: Option<f32>,
     /// R116: HS% (0..1) over the same set.
     pub hero_hs: Option<f32>,

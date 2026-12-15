@@ -25,7 +25,7 @@ use tauri::{AppHandle, Emitter};
 use opd1_core::db::repo::{Match, MatchPlayer, NameAsk, Repo};
 use opd1_core::model::{
     build_card, shown_agent, BuildCardInput, Field, Identity, LiveState, MatchDetailsView,
-    MmrInput, MyStats, PartyMark, PlayerCard, PlayerDetails, Team,
+    MmrInput, MyStats, PartyMark, PlayerCard, PlayerDetails, ProfileScope, Team,
 };
 use opd1_core::party::{detect_parties, keep_party_colors};
 use opd1_core::presence::Stage;
@@ -2085,6 +2085,11 @@ pub struct AppState {
     /// nothing else is taken while it is held (the UI is told under it, so
     /// two changes can never reach it in the wrong order).
     more_info: Mutex<crate::more_info::Registry>,
+    /// R221: the player whose profile was last opened from Live (Glance
+    /// included): their page stays on the last-5 view until their
+    /// `Request more information` is done ([`Self::profile_scope`]). An open
+    /// of the same player from anywhere else clears it.
+    details_live_open: Mutex<Option<String>>,
 }
 
 /// R189: the saved-player alert ([`AppState::set_alert_hook`]): the player's
@@ -2169,6 +2174,7 @@ impl AppState {
             retry_wake: tokio::sync::Notify::new(),
             alert_hook: Mutex::new(None),
             more_info: Mutex::default(),
+            details_live_open: Mutex::new(None),
         }
     }
 
@@ -2281,6 +2287,45 @@ impl AppState {
     /// stops when a reset came meanwhile).
     pub(crate) fn more_info_epoch(&self) -> u64 {
         lock(&self.more_info).epoch()
+    }
+
+    /// R221: records how `puuid`'s profile was opened: from Live (`true`)
+    /// or from anywhere else.
+    pub fn note_details_open(&self, puuid: &str, from_live: bool) {
+        let mut open = lock(&self.details_live_open);
+        if from_live {
+            *open = Some(puuid.to_string());
+        } else if open.as_deref() == Some(puuid) {
+            *open = None;
+        }
+    }
+
+    /// R221: which matches `puuid`'s profile is built from. The user's own:
+    /// the act's. A member of the user's own party on the live roster: their
+    /// last 5, always. Opened from Live: the last 5 until their `Request
+    /// more information` is done. Anyone else: the act's.
+    pub fn profile_scope(&self, puuid: &str) -> ProfileScope {
+        let party_member = {
+            let live = lock(&self.live);
+            if live.self_puuid.as_deref() == Some(puuid) {
+                return ProfileScope::Act20;
+            }
+            live.slots
+                .iter()
+                .any(|s| s.roster.puuid == puuid && s.roster.is_self_party)
+        };
+        if party_member {
+            return ProfileScope::Last5;
+        }
+        let from_live = lock(&self.details_live_open).as_deref() == Some(puuid);
+        if !from_live {
+            return ProfileScope::Act20;
+        }
+        if lock(&self.more_info).is_done(puuid) {
+            ProfileScope::Act20
+        } else {
+            ProfileScope::Last5
+        }
     }
 
     /// R216: an account change or a new match: every request's state goes.

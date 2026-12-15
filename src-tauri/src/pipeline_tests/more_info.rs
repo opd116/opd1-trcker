@@ -3,6 +3,7 @@
 //! however often it is pressed, says so through `"moreInfo"` events, and
 //! backs off after a failure. A child of `pipeline_tests`.
 
+use opd1_core::model::ProfileScope;
 use opd1_core::wire::MoreInfoState;
 
 use super::*;
@@ -90,36 +91,70 @@ async fn an_open_from_live_asks_riot_nothing_until_the_request_which_runs_once()
 }
 
 #[tokio::test]
-async fn an_open_from_anywhere_else_and_the_users_own_page_still_sync_by_themselves() {
+async fn an_open_from_anywhere_else_syncs_by_itself_and_the_users_own_page_never() {
     let h = harness().await;
     h.st.set_session(Some(h.session.clone()));
     comp_answers(&h, OTHER).await;
 
-    // The user's own page, even from Live.
-    crate::commands::player_details_with(&h.st, ME, false)
-        .await
-        .unwrap();
-    // Another player's, from History or Saved.
-    crate::commands::player_details_with(&h.st, OTHER, true)
-        .await
-        .unwrap();
-    for p in [ME, OTHER] {
-        let comp = comp_of(p);
-        let mut asked = 0;
-        for _ in 0..1_500 {
-            asked = count(&h.server, "GET", &comp).await;
-            if asked > 0 {
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-        assert!(asked > 0, "{p}'s page synced by itself");
+    // R221: the user's own page asks Riot nothing on open (its matches come
+    // from the live sync and the backfill), from Live or from anywhere.
+    for from_live in [false, true] {
+        let d = crate::commands::player_details_with(&h.st, ME, !from_live)
+            .await
+            .unwrap();
+        assert_eq!(d.scope, ProfileScope::Act20, "the own page shows the act");
     }
+    // Another player's, from History or Saved.
+    let d = crate::commands::player_details_with(&h.st, OTHER, true)
+        .await
+        .unwrap();
+    assert_eq!(d.scope, ProfileScope::Act20);
+    let comp = comp_of(OTHER);
+    let mut asked = 0;
+    for _ in 0..1_500 {
+        asked = count(&h.server, "GET", &comp).await;
+        if asked > 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(asked > 0, "OTHER's page synced by itself");
+    assert_eq!(
+        count(&h.server, "GET", &comp_of(ME)).await,
+        0,
+        "own page: no sync"
+    );
     assert!(
         name_queued(&h, OTHER),
         "its missing name is asked as before"
     );
     assert!(h.st.more_info_snapshot().is_empty(), "no request involved");
+}
+
+#[tokio::test]
+async fn a_party_member_s_page_stays_on_their_last_five_and_asks_nothing() {
+    // R221: the user's own party: last 5 only, no lock, no last-20 sync,
+    // from Live or from anywhere else.
+    let h = harness().await;
+    h.st.set_session(Some(h.session.clone()));
+    comp_answers(&h, OTHER).await;
+    {
+        let mut live = lock(&h.st.live);
+        let mut r = roster(OTHER, false);
+        r.is_self_party = true;
+        live.slots = vec![Slot {
+            roster: r,
+            db: PlayerDb::default(),
+        }];
+    }
+    for from_live in [true, false] {
+        let d = crate::commands::player_details_with(&h.st, OTHER, !from_live)
+            .await
+            .unwrap();
+        assert_eq!(d.scope, ProfileScope::Last5);
+    }
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(count(&h.server, "GET", &comp_of(OTHER)).await, 0);
 }
 
 #[tokio::test]
@@ -347,7 +382,7 @@ async fn a_request_waits_behind_the_live_cards_own_sync() {
 fn other_match(id: &str, start: i64, mate: &str) -> Value {
     json!({
         "matchInfo": {
-            "matchId": id, "mapId": "/Game/Maps/Ascent/Ascent",
+            "matchId": id, "mapId": SPLIT_PATH,
             "gameStartMillis": start, "queueId": "competitive",
             "isRanked": true, "completionState": "Completed"
         },
@@ -374,6 +409,8 @@ async fn a_request_after_the_live_cards_sync_brings_the_acts_matches_into_the_op
     // matches; the request must add the rest of the act's (up to 20).
     let h = harness().await;
     h.st.set_session(Some(h.session.clone()));
+    mount_asset_tables(&h.assets_server).await;
+    h.st.ensure_tables(false).await.unwrap();
     let now = now_ms();
     let ids: Vec<String> = (1..=12).map(|i| format!("o{i:02}")).collect();
     let rows: Vec<(&str, i64, i64)> = ids
@@ -434,22 +471,41 @@ async fn a_request_after_the_live_cards_sync_brings_the_acts_matches_into_the_op
     let before = crate::commands::player_details_with(&h.st, OTHER, false)
         .await
         .unwrap();
+    let maps_before = crate::v2::profile::build(&h.st, OTHER.into())
+        .await
+        .unwrap();
 
     crate::more_info::request(&h.st, OTHER);
-    wait_until("done", || state_of(&h, OTHER) == Some(MoreInfoState::Done)).await;
-    let after = h
-        .rec
-        .details
-        .lock()
-        .unwrap()
-        .last()
-        .cloned()
-        .expect("a details event");
-    // K/D and HS% over 5 matches before, the act's 12 after; Recent's
-    // Show more reaches 8; the teammates' shared counts grow.
-    assert_eq!((before.hero_matches, after.hero_matches), (5, 12));
+    wait_until("the unlocked page", || {
+        h.rec
+            .details
+            .lock()
+            .unwrap()
+            .last()
+            .is_some_and(|d| d.scope == ProfileScope::Act20)
+    })
+    .await;
+    let after = h.rec.details.lock().unwrap().last().cloned().unwrap();
+    let maps_after = crate::v2::profile::build(&h.st, OTHER.into())
+        .await
+        .unwrap();
+    // R221: locked, the page is the last 5 (K/D and HS% not given at all);
+    // unlocked, the act's 12 (Recent's Show more reaches 8, the maps and the
+    // teammates count the 12 too).
+    assert_eq!(
+        (before.scope, after.scope),
+        (ProfileScope::Last5, ProfileScope::Act20)
+    );
+    assert_eq!(
+        (before.hero_kd, before.hero_hs, before.hero_matches),
+        (None, None, 0)
+    );
+    assert_eq!(after.hero_matches, 12);
+    assert!(after.hero_kd.is_some());
     assert_eq!((before.recent.len(), after.recent.len()), (5, 8));
+    let games = |m: &opd1_core::wire::ProfileExtras| m.maps.iter().map(|r| r.games).sum::<u32>();
+    assert_eq!((games(&maps_before), games(&maps_after)), (5, 12));
     let shared =
         |d: &opd1_core::model::PlayerDetails| d.top_teammates.iter().map(|t| t.count).sum::<u32>();
-    assert!(shared(&after) > shared(&before));
+    assert_eq!((shared(&before), shared(&after)), (5, 12));
 }

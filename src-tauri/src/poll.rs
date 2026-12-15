@@ -174,7 +174,9 @@ impl DroppedMatch {
 struct PostMatch {
     match_id: String,
     /// Wait for the RR row (`comp_updates`), not just the match (R48).
-    competitive: bool,
+    /// `None`: the queue is unknown; the RR row, or the stored match found
+    /// to be another queue, ends the wait (user, 2026-12-15).
+    competitive: Option<bool>,
     due: Instant,
     attempt: usize,
 }
@@ -1145,7 +1147,7 @@ impl Poller {
         {
             self.post_match = Some(PostMatch {
                 match_id,
-                competitive: queue.as_deref().is_none_or(|q| q == "competitive"),
+                competitive: queue.as_deref().map(|q| q == "competitive"),
                 due: Instant::now() + POST_MATCH_DELAYS[0],
                 attempt: 0,
             });
@@ -1330,12 +1332,9 @@ impl Poller {
         self.post_match = match (match_ended, ended_match) {
             (true, Some(match_id)) => Some(PostMatch {
                 match_id,
-                // An unknown queue gets the stricter (competitive) check: at
-                // worst two extra cheap re-syncs.
-                competitive: self
-                    .match_queue
-                    .as_deref()
-                    .is_none_or(|q| q == "competitive"),
+                // An unknown queue waits for the RR row or for the stored
+                // match to show another queue (not all five re-syncs).
+                competitive: self.match_queue.as_deref().map(|q| q == "competitive"),
                 due: Instant::now() + POST_MATCH_DELAYS[0],
                 attempt: 0,
             }),
@@ -3236,7 +3235,7 @@ mod tests {
         synced_lobby(&h);
         poller.post_match = Some(PostMatch {
             match_id: "m-ended".into(),
-            competitive: true,
+            competitive: Some(true),
             due: Instant::now(),
             attempt: 0,
         });
@@ -3504,7 +3503,7 @@ mod tests {
         poller.party_key = mocked_party_key();
         poller.post_match = Some(PostMatch {
             match_id: "real-match".into(),
-            competitive: true,
+            competitive: Some(true),
             due: Instant::now() + Duration::from_secs(60),
             attempt: 0,
         });
@@ -3594,7 +3593,7 @@ mod tests {
         }
         poller.post_match = Some(PostMatch {
             match_id: "m-ended".into(),
-            competitive: true,
+            competitive: Some(true),
             due: Instant::now(),
             attempt: 0,
         });
@@ -3641,6 +3640,52 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_non_competitive_match_of_unknown_queue_ends_the_follow_up_once_stored() {
+        // Approved 2026-12-15: the queue was not known at the match end; the
+        // match is stored and is unrated, so no RR row will ever come. The
+        // follow-up stops instead of re-syncing the user five times.
+        let h = harness().await;
+        let mut poller = Poller::held(h.st.clone());
+        poller.stage = Stage::Menus;
+        synced_lobby(&h);
+        crate::sync::store_details(
+            &h.st,
+            serde_json::from_value(crate::pipeline_tests::details(
+                "m-unknown",
+                "unrated",
+                1_000,
+            ))
+            .unwrap(),
+            |_, _, _| {},
+        )
+        .await
+        .unwrap();
+        poller.post_match = Some(PostMatch {
+            match_id: "m-unknown".into(),
+            competitive: None,
+            due: Instant::now(),
+            attempt: 1,
+        });
+        poller.post_match_check(&h.session).await;
+        assert!(poller.post_match.is_none(), "done: landed as unrated");
+        assert!(
+            lock(&h.st.live).synced.contains(ME),
+            "no re-sync of the user"
+        );
+
+        // Unknown and not stored yet: still waits (re-syncs the user).
+        poller.post_match = Some(PostMatch {
+            match_id: "m-not-yet".into(),
+            competitive: None,
+            due: Instant::now(),
+            attempt: 0,
+        });
+        poller.post_match_check(&h.session).await;
+        poller.stop_worker();
+        assert!(poller.post_match.is_some(), "waits for it");
+    }
+
+    #[tokio::test]
     async fn a_match_landed_by_the_last_re_sync_still_re_syncs_the_party() {
         // Review M3, rules review: the fifth (last) re-sync of the user is the
         // one that stores the match's RR row; one more check follows it and
@@ -3661,7 +3706,7 @@ mod tests {
         }
         poller.post_match = Some(PostMatch {
             match_id: "m-late".into(),
-            competitive: false,
+            competitive: Some(false),
             due: Instant::now(),
             attempt: POST_MATCH_DELAYS.len() - 1,
         });
@@ -3689,7 +3734,7 @@ mod tests {
         let mut poller = Poller::held(h.st.clone());
         poller.post_match = Some(PostMatch {
             match_id: "m1".into(),
-            competitive: true,
+            competitive: Some(true),
             due: Instant::now(),
             attempt: 0,
         });
@@ -3715,7 +3760,7 @@ mod tests {
         synced_lobby(&h);
         poller.post_match = Some(PostMatch {
             match_id: "m-ended".into(),
-            competitive: true,
+            competitive: Some(true),
             due: Instant::now(),
             attempt: 0,
         });
@@ -4602,7 +4647,7 @@ mod tests {
         let mut poller = Poller::held(h.st.clone());
         poller.post_match = Some(PostMatch {
             match_id: "m1".into(),
-            competitive: true,
+            competitive: Some(true),
             due: Instant::now(),
             attempt: 0,
         });
@@ -4632,7 +4677,7 @@ mod tests {
         let mut poller = Poller::held(h.st.clone());
         poller.post_match = Some(PostMatch {
             match_id: "m1".into(),
-            competitive: true,
+            competitive: Some(true),
             due: Instant::now(),
             attempt: 0,
         });
@@ -4675,7 +4720,10 @@ mod tests {
             Some("m-live"),
             "the post-match re-sync"
         );
-        assert!(poller.post_match.as_ref().is_some_and(|p| p.competitive));
+        assert!(poller
+            .post_match
+            .as_ref()
+            .is_some_and(|p| p.competitive == Some(true)));
         assert!(lock(&h.st.live).match_end_ms.is_some(), "its names fill");
     }
 

@@ -381,17 +381,22 @@ fn season_or_recent_comp_updates(
 /// competitive match that means the user's `comp_updates` row (RR/rank —
 /// Riot can publish match-history/details before competitiveupdates, and
 /// the MMR refresh keys off the latest comp update); for any other queue,
-/// the stored match itself.
+/// the stored match itself. With the queue unknown (`None`), either: the RR
+/// row, or the stored match of another queue than competitive (no RR row
+/// will come; user, 2026-12-15).
 pub fn match_landed(
     conn: &Connection,
     self_puuid: &str,
     match_id: &str,
-    competitive: bool,
+    competitive: Option<bool>,
 ) -> Result<bool> {
-    let sql = if competitive {
-        "SELECT 1 FROM comp_updates WHERE puuid = ?1 AND match_id = ?2"
-    } else {
-        "SELECT 1 FROM matches WHERE ?1 IS NOT NULL AND match_id = ?2"
+    let sql = match competitive {
+        Some(true) => "SELECT 1 FROM comp_updates WHERE puuid = ?1 AND match_id = ?2",
+        Some(false) => "SELECT 1 FROM matches WHERE ?1 IS NOT NULL AND match_id = ?2",
+        None => {
+            "SELECT 1 FROM comp_updates WHERE puuid = ?1 AND match_id = ?2 \
+             UNION ALL SELECT 1 FROM matches WHERE match_id = ?2 AND queue_id <> 'competitive'"
+        }
     };
     Ok(conn
         .query_row(sql, params![self_puuid, match_id], |_| Ok(()))
@@ -1438,9 +1443,11 @@ mod tests {
         };
         r.upsert_match(&m, &[], &[]).unwrap();
         // Details arrived first: an unrated match would count as landed…
-        assert!(match_landed(r.conn(), "me", "m1", false).unwrap());
-        // …but a competitive one isn't until its RR row exists (R48).
-        assert!(!match_landed(r.conn(), "me", "m1", true).unwrap());
+        assert!(match_landed(r.conn(), "me", "m1", Some(false)).unwrap());
+        // …but a competitive one isn't until its RR row exists (R48), with
+        // its queue known or not (the stored match says competitive).
+        assert!(!match_landed(r.conn(), "me", "m1", Some(true)).unwrap());
+        assert!(!match_landed(r.conn(), "me", "m1", None).unwrap());
         r.upsert_comp_updates(
             "me",
             &[CompUpdateRow {
@@ -1455,8 +1462,13 @@ mod tests {
             }],
         )
         .unwrap();
-        assert!(match_landed(r.conn(), "me", "m1", true).unwrap());
-        assert!(!match_landed(r.conn(), "someone-else", "m1", true).unwrap());
-        assert!(!match_landed(r.conn(), "me", "m2", false).unwrap());
+        assert!(match_landed(r.conn(), "me", "m1", Some(true)).unwrap());
+        assert!(match_landed(r.conn(), "me", "m1", None).unwrap());
+        assert!(!match_landed(r.conn(), "someone-else", "m1", Some(true)).unwrap());
+        assert!(!match_landed(r.conn(), "me", "m2", Some(false)).unwrap());
+        assert!(
+            !match_landed(r.conn(), "me", "m2", None).unwrap(),
+            "not stored"
+        );
     }
 }

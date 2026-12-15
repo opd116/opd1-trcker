@@ -798,7 +798,7 @@ impl Poller {
 
     // -- connected -------------------------------------------------------
 
-    async fn connected_tick(&mut self, session: &Arc<RiotSession>) -> Result<(), Stop> {
+    pub(crate) async fn connected_tick(&mut self, session: &Arc<RiotSession>) -> Result<(), Stop> {
         // R189: "Retry now" — read the presence (and a pending roster) now.
         if self.st.take_retry() {
             self.next_presence = Instant::now();
@@ -872,7 +872,7 @@ impl Poller {
         Ok(())
     }
 
-    async fn sleep_until_next(&self) {
+    pub(crate) async fn sleep_until_next(&self) {
         let mut next = self.next_presence;
         if self.stage == Stage::Pregame {
             if let Some(t) = self.next_pregame {

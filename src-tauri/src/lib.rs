@@ -72,9 +72,24 @@ fn build_state(
     let conn = open_db(&db_dir.join("opd1.sqlite"))
         .map_err(|e| startup_notice::DbOpenFailed(e.to_string()))?;
     let repo = Repo::new(conn);
-    let self_puuid = repo.get_state(SELF_PUUID_KEY)?;
 
-    let assets = AssetCache::new(cache_dir.join("assets"));
+    build_state_with(
+        sink,
+        repo,
+        AssetCache::new(cache_dir.join("assets")),
+        data_dir,
+    )
+}
+
+/// [`build_state`] after the DB is open, with the asset cache an argument
+/// (the simulator's offline test points it at a dead base).
+fn build_state_with(
+    sink: Box<dyn EventSink>,
+    repo: Repo,
+    assets: AssetCache,
+    data_dir: &Path,
+) -> Result<Arc<AppState>, Box<dyn std::error::Error>> {
+    let self_puuid = repo.get_state(SELF_PUUID_KEY)?;
     let st = Arc::new(AppState::new(
         sink,
         repo,

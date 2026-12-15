@@ -127,7 +127,7 @@ pub async fn collection(state: AppStateRef<'_>) -> Result<Option<Collection>, St
 
 /// [`collection`]'s body, over `st` so the tests can drive it without Tauri's
 /// `State`.
-async fn collection_for(st: &Arc<AppState>) -> Result<Option<Collection>, String> {
+pub(crate) async fn collection_for(st: &Arc<AppState>) -> Result<Option<Collection>, String> {
     // R199/V01: the whole call belongs to the account generation on screen
     // when it started. A switch anywhere in it — while Riot answers, while
     // the DB/catalog is read, or an A->B->A round trip — is not this

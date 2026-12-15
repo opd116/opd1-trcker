@@ -42,13 +42,13 @@ use crate::poll::Poller;
 const CAPTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/captures/2026-12-03");
 
 /// One captured stage.
-struct Bundle {
-    label: String,
-    files: HashMap<String, Value>,
+pub(super) struct Bundle {
+    pub(super) label: String,
+    pub(super) files: HashMap<String, Value>,
 }
 
 impl Bundle {
-    fn load(stem: &str) -> Bundle {
+    pub(super) fn load(stem: &str) -> Bundle {
         let raw = std::fs::read(format!("{CAPTURES}/{stem}.json.gz")).expect("capture bundle");
         let mut text = String::new();
         flate2::read::GzDecoder::new(raw.as_slice())
@@ -63,7 +63,7 @@ impl Bundle {
     }
 
     /// The own presence's private blob (`sessionLoopState`, `queueId`, …).
-    fn blob(&self) -> Value {
+    pub(super) fn blob(&self) -> Value {
         let own = self.files["presences.json"]["presences"]
             .as_array()
             .unwrap()
@@ -76,13 +76,13 @@ impl Bundle {
 
 /// What the mock client serves: the current stage's answers first, then (for
 /// answers that don't depend on the stage) the other stages' answers.
-struct Replay {
-    stages: Vec<Bundle>,
-    current: usize,
+pub(super) struct Replay {
+    pub(super) stages: Vec<Bundle>,
+    pub(super) current: usize,
     /// Every name-service ask: (stage label, puuids asked).
-    asks: Vec<(String, Vec<String>)>,
+    pub(super) asks: Vec<(String, Vec<String>)>,
     /// Riot IDs Riot gave out anywhere in the captures, by puuid.
-    names: HashMap<String, (String, String)>,
+    pub(super) names: HashMap<String, (String, String)>,
 }
 
 /// Answers whose content follows the live stage: only the current stage's
@@ -94,6 +94,8 @@ fn stage_bound(file: &str) -> bool {
 }
 
 impl Replay {
+    /// The answer nearest in time: the current stage's, else the latest
+    /// earlier stage's (what Riot said last), else the earliest later one's.
     fn find(&self, file: &str) -> Option<Value> {
         let cur = &self.stages[self.current];
         if let Some(v) = cur.files.get(file) {
@@ -102,10 +104,14 @@ impl Replay {
         if stage_bound(file) {
             return None;
         }
-        self.stages.iter().find_map(|b| b.files.get(file).cloned())
+        let earlier = self.stages[..self.current].iter().rev();
+        let later = self.stages[self.current + 1..].iter();
+        earlier
+            .chain(later)
+            .find_map(|b| b.files.get(file).cloned())
     }
 
-    fn answer(&mut self, req: &Request) -> ResponseTemplate {
+    pub(super) fn answer(&mut self, req: &Request) -> ResponseTemplate {
         let p = req.url.path().to_string();
         let q: HashMap<String, String> = req.url.query_pairs().into_owned().collect();
         let first_page = q.get("startIndex").is_none_or(|s| s == "0");
@@ -188,7 +194,7 @@ fn not_found() -> ResponseTemplate {
 
 /// Every Riot ID the captures carry (names.json, the chat session, the
 /// match-details rows Riot left filled in).
-fn known_names(stages: &[Bundle]) -> HashMap<String, (String, String)> {
+pub(super) fn known_names(stages: &[Bundle]) -> HashMap<String, (String, String)> {
     let mut out = HashMap::new();
     for b in stages {
         for (name, v) in &b.files {
@@ -225,7 +231,7 @@ fn known_names(stages: &[Bundle]) -> HashMap<String, (String, String)> {
 }
 
 /// The roster's incognito players in a stage's match (pregame or core-game).
-fn incognito_in(b: &Bundle) -> HashSet<String> {
+pub(super) fn incognito_in(b: &Bundle) -> HashSet<String> {
     let players = b
         .files
         .get("pregame_match.json")

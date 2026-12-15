@@ -31,6 +31,7 @@
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -48,10 +49,10 @@ use opd1_core::wire::{AppStatus, MoreInfoMap, PlayerMarks, Settings};
 use opd1_riot::assets::{AssetCache, Meta};
 use opd1_riot::session::{ConnectOverrides, RiotSession};
 
-use super::replay::{known_names, Bundle, Replay};
+use super::replay::{incognito_in, known_names, Bundle, Replay};
 use super::{mock_riot, write_client_files};
 use crate::poll::Poller;
-use crate::state::{AppState, EventSink};
+use crate::state::{AppState, EventSink, SIM_CLOCK_SHIFT_MS};
 
 /// The captured stages, in the order the user played them.
 pub(super) const STAGES: [&str; 4] = ["1-menus", "2-deathmatch", "3-competitive", "4-agentselect"];
@@ -135,6 +136,10 @@ struct Sim {
     /// Calls the UI made that the simulator does not serve (window plugin,
     /// …): (command, args), for the driver to check.
     ignored: Mutex<Vec<(String, Value)>>,
+    /// The app's clock follows the stage's capture time (the server only:
+    /// the shift is process-wide, so a test running beside others keeps the
+    /// real clock).
+    shift_clock: bool,
 }
 
 fn arg_str(args: &Value, k: &str) -> Result<String, String> {
@@ -236,6 +241,40 @@ impl Sim {
                     .await
                     .ok_or_else(|| "gallery unavailable".to_string()),
             ),
+            "ascii_save" => {
+                let (title, raw) = opd1_core::db::marks::check_ascii(
+                    &arg_str(&args, "title")?,
+                    &arg_str(&args, "raw")?,
+                )
+                .map_err(|e| e.to_string())?;
+                let now = crate::state::now_ms();
+                to_json(
+                    st.db(move |repo| repo.ascii_save(&title, &raw, now))
+                        .await
+                        .ok_or_else(|| "art not stored".to_string()),
+                )
+            }
+            "ascii_delete" => {
+                let id = args["id"].as_i64().ok_or("missing argument id")?;
+                to_json(
+                    st.db(move |repo| repo.ascii_delete(id))
+                        .await
+                        .map(|_| ())
+                        .ok_or_else(|| "art not deleted".to_string()),
+                )
+            }
+            // Stored and pushed like the app does; the window side effects
+            // (autostart, tray) have no window here.
+            "set_settings" => {
+                let settings: Settings =
+                    serde_json::from_value(args["settings"].clone()).map_err(|e| e.to_string())?;
+                let json = serde_json::to_string(&settings).map_err(|e| e.to_string())?;
+                st.db(move |repo| repo.set_state(crate::v2::settings::SETTINGS_KEY, &json))
+                    .await
+                    .ok_or_else(|| "settings not stored".to_string())?;
+                st.emit_settings(&settings);
+                to_json(Ok(settings))
+            }
             "app_info" => to_json(crate::v2::appinfo::app_info_for(st).await),
             "collection" => to_json(crate::v2::collection::collection_for(st).await),
             "profile_extras" => {
@@ -260,9 +299,22 @@ impl Sim {
             .iter()
             .position(|s| *s == label)
             .ok_or_else(|| format!("unknown stage {label}; one of {STAGES:?}"))?;
-        self.replay.lock().unwrap().current = i;
+        let captured_at = {
+            let mut r = self.replay.lock().unwrap();
+            r.current = i;
+            r.stages[i].captured_at.clone()
+        };
+        let at_ms = chrono::DateTime::parse_from_rfc3339(&captured_at)
+            .map_err(|e| format!("{label}: capturedAtUtc {captured_at:?}: {e}"))?
+            .timestamp_millis();
+        if self.shift_clock {
+            // The app's clock jumps to the moment of the capture (and runs on
+            // from there), as if the user were playing it now.
+            let real = crate::state::now_ms() - SIM_CLOCK_SHIFT_MS.load(Ordering::Relaxed);
+            SIM_CLOCK_SHIFT_MS.store(at_ms - real, Ordering::Relaxed);
+        }
         self.st.request_retry();
-        Ok(json!({"stage": label}))
+        Ok(json!({"stage": label, "capturedAtMs": at_ms}))
     }
 
     /// The driver's view of the run: the stage, every Riot call by path, the
@@ -276,8 +328,42 @@ impl Sim {
             .iter()
             .map(|r: &Request| json!({"method": r.method.as_str(), "path": r.url.path()}))
             .collect();
+        // The Riot IDs the captures hold for the players hidden in the
+        // current stage, unless the card shows a remembered name (R145): no
+        // screen may carry them (`checkHiddenIntegrity`).
+        let live = self.st.live_state();
         let r = self.replay.lock().unwrap();
+        let hidden: Vec<String> = incognito_in(&r.stages[r.current])
+            .into_iter()
+            .filter(|p| p.as_str() != super::ME)
+            .filter(|p| {
+                !live.players.iter().any(|c| {
+                    &c.puuid == p
+                        && matches!(
+                            c.name,
+                            opd1_core::model::Field::Value(
+                                opd1_core::model::DisplayName::Remembered { .. }
+                            )
+                        )
+                })
+            })
+            .filter_map(|p| r.names.get(&p).map(|(n, t)| format!("{n}#{t}")))
+            .collect();
+        // R150: a name-service ask that named a player incognito in the
+        // stage it was sent in.
+        let leaks: Vec<Value> = r
+            .asks
+            .iter()
+            .filter_map(|(label, asked)| {
+                let b = r.stages.iter().find(|b| &b.label == label)?;
+                let hidden = incognito_in(b);
+                let leaked: Vec<&String> = asked.iter().filter(|p| hidden.contains(*p)).collect();
+                (!leaked.is_empty()).then(|| json!({"stage": label, "puuids": leaked}))
+            })
+            .collect();
         json!({
+            "nameLeaks": leaks,
+            "hiddenNames": hidden,
             "stage": STAGES[r.current],
             "riotCalls": calls,
             "nameAsks": r.asks.iter().map(|(l, a)| json!({"stage": l, "puuids": a})).collect::<Vec<_>>(),
@@ -373,6 +459,10 @@ async fn serve_one(sim: Arc<Sim>, mut sock: TcpStream) {
                 Err(e) => respond_json(&mut sock, 200, &json!({"err": e})).await,
             }
         }
+        ("GET", "/events/head") => {
+            let last = sim.bus.events.lock().unwrap().0;
+            respond_json(&mut sock, 200, &json!({"last": last})).await;
+        }
         ("GET", "/events") => {
             let last: u64 = query
                 .split('&')
@@ -416,7 +506,7 @@ async fn serve_one(sim: Arc<Sim>, mut sock: TcpStream) {
 
 /// Builds the whole simulated app and returns it with the poll loop
 /// running on the first stage (`1-menus`).
-async fn start(data_dir: PathBuf, assets: AssetCache) -> Arc<Sim> {
+async fn start(data_dir: PathBuf, assets: AssetCache, shift_clock: bool) -> Arc<Sim> {
     let stages: Vec<Bundle> = STAGES.into_iter().map(Bundle::load).collect();
     let names = known_names(&stages);
     let replay = Arc::new(Mutex::new(Replay {
@@ -425,6 +515,14 @@ async fn start(data_dir: PathBuf, assets: AssetCache) -> Arc<Sim> {
         asks: Vec::new(),
         names,
     }));
+
+    if shift_clock {
+        let at = &replay.lock().unwrap().stages[0].captured_at;
+        let at_ms = chrono::DateTime::parse_from_rfc3339(at)
+            .expect("capturedAtUtc")
+            .timestamp_millis();
+        SIM_CLOCK_SHIFT_MS.store(at_ms - crate::state::now_ms(), Ordering::Relaxed);
+    }
 
     // The Riot client: the harness's base routes (the token), then every
     // captured answer in front of them, as in `replay`.
@@ -501,6 +599,7 @@ async fn start(data_dir: PathBuf, assets: AssetCache) -> Arc<Sim> {
         replay,
         riot,
         ignored: Mutex::new(Vec::new()),
+        shift_clock,
     })
 }
 
@@ -524,6 +623,7 @@ async fn sim_server() {
     let sim = start(
         data.path().to_path_buf(),
         AssetCache::new(cache.join("assets")),
+        true,
     )
     .await;
 
@@ -531,6 +631,11 @@ async fn sim_server() {
         .await
         .expect("the bridge port is free");
     println!("SIM READY http://127.0.0.1:{port}");
+    serve(sim, listener).await;
+}
+
+/// The bridge's accept loop.
+async fn serve(sim: Arc<Sim>, listener: TcpListener) {
     loop {
         let Ok((sock, _)) = listener.accept().await else {
             continue;
@@ -539,40 +644,83 @@ async fn sim_server() {
     }
 }
 
+/// One plain HTTP/1.1 exchange with the bridge (the test's client): the
+/// status and the body.
+async fn http(port: u16, method: &str, path: &str, body: &str) -> (u16, String) {
+    let mut sock = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    let req = format!(
+        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: {}\r\n\r\n{body}",
+        body.len()
+    );
+    sock.write_all(req.as_bytes()).await.unwrap();
+    let mut out = Vec::new();
+    sock.read_to_end(&mut out).await.unwrap();
+    let text = String::from_utf8_lossy(&out).to_string();
+    let (head, body) = text.split_once("\r\n\r\n").unwrap_or((&text, ""));
+    let status = head
+        .split(' ')
+        .nth(1)
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
+    (status, body.to_string())
+}
+
 /// The simulator itself, end to end without a browser: it starts, the
-/// bridge answers, and the four stages reach the screens they reach in
-/// `replay` (Lobby, Lobby, In Game with 10 cards, Agent Select with 5).
+/// bridge answers over HTTP (invoke, events, stage, report), and the four
+/// stages reach the screens they reach in `replay` (Lobby, Lobby, In Game
+/// with 10 cards, Agent Select with 5).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn sim_walks_every_stage_through_the_bridge() {
     let data = tempfile::tempdir().unwrap();
     // No valorant-api here: an unreachable base keeps the test offline.
     let assets = AssetCache::with_base(data.path().join("assets"), "http://127.0.0.1:9".into());
-    let sim = start(data.path().to_path_buf(), assets).await;
+    let sim = start(data.path().to_path_buf(), assets, false).await;
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(serve(sim.clone(), listener));
 
-    let wait_for = |want: &'static str, cards: usize| {
-        let sim = sim.clone();
-        async move {
-            let start = std::time::Instant::now();
-            loop {
-                let live = sim.invoke("live_state", Value::Null).await.unwrap();
-                if live["stage"] == want && live["players"].as_array().map_or(0, Vec::len) == cards
-                {
-                    return live;
-                }
-                assert!(
-                    start.elapsed() < Duration::from_secs(60),
-                    "never reached {want} with {cards} cards: {live}"
-                );
-                tokio::time::sleep(Duration::from_millis(100)).await;
+    let invoke = |cmd: &'static str, args: Value| async move {
+        let (status, body) = http(
+            port,
+            "POST",
+            "/invoke",
+            &json!({"cmd": cmd, "args": args}).to_string(),
+        )
+        .await;
+        assert_eq!(status, 200, "{body}");
+        serde_json::from_str::<Value>(&body).unwrap()
+    };
+    let wait_for = |want: &'static str, cards: usize| async move {
+        let start = std::time::Instant::now();
+        loop {
+            let live = invoke("live_state", Value::Null).await["ok"].clone();
+            if live["stage"] == want && live["players"].as_array().map_or(0, Vec::len) == cards {
+                return live;
             }
+            assert!(
+                start.elapsed() < Duration::from_secs(60),
+                "never reached {want} with {cards} cards: {live}"
+            );
+            tokio::time::sleep(Duration::from_millis(100)).await;
         }
     };
+    let stage = |s: &'static str| async move {
+        http(port, "POST", "/stage", &json!({"stage": s}).to_string()).await
+    };
 
+    assert_eq!(http(port, "GET", "/health", "").await.0, 200);
+    let (_, head) = http(port, "GET", "/events/head", "").await;
+    let head: u64 = serde_json::from_str::<Value>(&head).unwrap()["last"]
+        .as_u64()
+        .unwrap();
     wait_for("menus", 1).await;
-    sim.set_stage("2-deathmatch").unwrap();
-    sim.set_stage("3-competitive").unwrap();
+    assert_eq!(stage("2-deathmatch").await.0, 200);
+    assert_eq!(stage("3-competitive").await.0, 200);
     let ingame = wait_for("ingame", 10).await;
-    assert!(sim.bus.after(0).iter().any(|e| e["event"] == "live"));
+    // The UI's event feed: every `live` push since the page "opened".
+    let (_, events) = http(port, "GET", &format!("/events?after={head}"), "").await;
+    let events: Vec<Value> = serde_json::from_str(&events).unwrap();
+    assert!(events.iter().any(|e| e["event"] == "live"), "{events:?}");
     let me = ingame["players"]
         .as_array()
         .unwrap()
@@ -580,16 +728,17 @@ async fn sim_walks_every_stage_through_the_bridge() {
         .find(|c| c["isSelf"] == true)
         .expect("the self card")
         .clone();
-    sim.set_stage("4-agentselect").unwrap();
+    assert_eq!(stage("4-agentselect").await.0, 200);
     wait_for("pregame", 5).await;
 
     let puuid = me["puuid"].as_str().unwrap();
-    let details = sim
-        .invoke("player_details", json!({"puuid": puuid, "sync": false}))
-        .await
-        .unwrap();
-    assert_eq!(details["card"]["puuid"], puuid, "{details}");
-    assert!(sim.set_stage("5-nothing").is_err());
-    let report = sim.report().await;
+    let details = invoke("player_details", json!({"puuid": puuid, "sync": false})).await;
+    assert_eq!(details["ok"]["card"]["puuid"], puuid, "{details}");
+    assert!(invoke("no_such_command", Value::Null).await["err"].is_string());
+    assert_eq!(stage("5-nothing").await.0, 400);
+    let (_, report) = http(port, "GET", "/report", "").await;
+    let report: Value = serde_json::from_str(&report).unwrap();
     assert!(!report["riotCalls"].as_array().unwrap().is_empty());
+    assert_eq!(report["nameLeaks"], json!([]), "R150");
+    assert_eq!(report["stage"], "4-agentselect");
 }

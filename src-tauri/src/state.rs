@@ -66,11 +66,20 @@ const DETAILS_RESYNC_AFTER: Duration = Duration::from_secs(120);
 const DETAILS_WAIT_MAX: Duration = Duration::from_secs(30);
 
 pub fn now_ms() -> i64 {
-    SystemTime::now()
+    let real = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
+        .unwrap_or(0);
+    #[cfg(test)]
+    let real = real + SIM_CLOCK_SHIFT_MS.load(Ordering::Relaxed);
+    real
 }
+
+/// Tests only: the live-match simulator runs the app's clock at the time
+/// the user captured each stage (`pipeline_tests::sim`, run alone). Zero
+/// in every other test; release builds have no such shift.
+#[cfg(test)]
+pub(crate) static SIM_CLOCK_SHIFT_MS: AtomicI64 = AtomicI64::new(0);
 
 /// The clock cards are built with, floored to the hour. `peak.sinceActEndMs`
 /// is `now - actEnd`: with the raw clock every rebuild would serialize

@@ -45,6 +45,8 @@ const CAPTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/captures/2
 pub(super) struct Bundle {
     pub(super) label: String,
     pub(super) files: HashMap<String, Value>,
+    /// When the capture tool saved this stage (`meta.capturedAtUtc`).
+    pub(super) captured_at: String,
 }
 
 impl Bundle {
@@ -59,6 +61,10 @@ impl Bundle {
         Bundle {
             label: stem.to_string(),
             files,
+            captured_at: v["meta"]["capturedAtUtc"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string(),
         }
     }
 

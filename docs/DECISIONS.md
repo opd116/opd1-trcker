@@ -1600,6 +1600,13 @@ Every ruling made while building OPD1 TRCKER, in number order (R1 to R176). Each
 - **Cost:** a wrong call on 5 would show a plain name the user thinks should look remembered; a one-line change in `details::offscreen_card`.
 - **Status:** active.
 
+### R224 - Live-match simulator on the user's real captures (2026-12-15)
+
+- **What:** a saved, repeatable mechanism that plays the user's captured evening (2026-12-03 bundles, R215) through the whole app as if it were live: the real Rust backend and poll loop on a mock Riot client that answers only with the captured answers, the release UI bundle in Chromium as WebView2 on Windows through an HTTP bridge, the app's and page's clocks at each capture's time, screenshots and checks at every step (`npm --prefix ui run sim`, `docs/simulation.md`). CI runs it on every push and uploads the screenshots.
+- **Data:** used exactly as captured; no answer is invented. A call the capture did not save answers 404, which the app handles as it would.
+- **Why:** the user wants a mechanism to rely on from now on instead of testing by real use, a faithful one-to-one simulation (2026-12-15).
+- **Status:** active.
+
 ## User decisions index
 
 Each row is a dated block of `docs/requirements-raw.md`, in file order. That file is the source of truth for the user's wishes; never reword it, only append supersession markers.
@@ -1631,3 +1638,4 @@ Each row is a dated block of `docs/requirements-raw.md`, in file order. That fil
 | 2026-12-08 | `2026-12-08 — دورتين زيادة (R216 ينبني)` | Two more rounds of improvements and fixes on Claude's own judgment; the deferred `Request more information` button is built in the first (R216 active). |
 | 2026-12-08 | `2026-12-08 — تحديث أمني للمكتبات (R220)` | Security update of the Rust crates (rusqlite 0.41 / SQLite 3.54.1, cookie, url, rustix, tokio, serde_json); one-time self-merge authorization for that PR (R220). |
 | 2026-12-11 | `2026-12-11 — موافقة على اقتراحات 1 و5 و6 من مراجعة ديسمبر (R221)` | Approved: a Windows message when the app can't start or open its data; after the match the profile header shows a once-hidden player's known name plainly; Live/Glance say `Hidden Player` with tip `Hidden name` (R221). |
+| 2026-12-15 | `2026-12-15 — محاكاة مباراة حية من الملفات المحفوظة (R224)` | A saved mechanism that tests the whole app as in a live match from the user's captures, used as they are; relied on instead of real use (R224). |

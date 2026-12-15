@@ -4,6 +4,16 @@
 
 Read `AGENTS.md`, `CLAUDE.md`, then the relevant user requirements and decisions. No agent plugin, external design folder or special handoff command is required.
 
+## Live-match simulator (R224) - 2026-12-15
+
+- **User request:** a saved mechanism that tests the whole project as in a live match, built on their captures (the four bundles of 2026-12-03, used as they are), to rely on from now on instead of testing by real use: a faithful one-to-one simulation.
+- **Done (branch `claude/project-thread-ny6e80`, from `main` d8a20e8):** `src-tauri/src/pipeline_tests/sim.rs` (the whole backend on a capture-serving mock Riot client, an HTTP bridge: invoke, events, img, stage, report, log), `ui/tests/sim/` (Tauri IPC stand-in installed before the app's code; the walk-through spec), `ui/playwright.sim.config.ts`, `npm --prefix ui run sim`, CI step + `live-match-sim` artifact. Small seams: `lib.rs` `build_state_with` (asset cache as an argument), `poll.rs` `connected_tick`/`sleep_until_next` `pub(crate)`, `v2::collection::collection_for` `pub(crate)`, `state::now_ms` test-only clock shift (`SIM_CLOCK_SHIFT_MS`, set only by the ignored server test), `replay.rs` items `pub(super)` and answers from the stage nearest in time (the replay's printed cards are identical). See `docs/simulation.md`.
+- **Found by its first runs:** `checks.ts` `checkText` reported a real client version, ellipsized as designed in the lobby's check list, as "cut sideways by div.checks": once an ellipsis box elides text, the outer box can only cut what that box shows (fixed in the checker; the full Playwright suite still passes, 375). The loadout of another player's profile resolves a few seconds after the page (skin names from valorant-api), as designed; the driver waits for it and fails after 60 s.
+- **Capture gaps (not app bugs; listed in `docs/simulation.md`):** no party answer, no name-service answers for visible players, details only for the last two matches, no menus stage or result after the Competitive match.
+- **Overlap:** PR 26 (R222 lock) also edits `poll.rs`, `state.rs`, `replay.rs`, `CLAUDE.md` and the three docs; the hunks here are elsewhere (docs: keep both sides). After it merges, the simulator shows the lock with no change; its driver may add a step for the unlock button.
+- **Verification (local, Linux):** cargo fmt / clippy `-D warnings` green; `sim_walks_every_stage_through_the_bridge` (HTTP, offline) and `replay` pass; svelte-check 0/0; Playwright 375 passed / 37 skipped (visual, CI-only); `npm run sim` green (11 screenshots, 191 Riot calls for the evening).
+- **Next:** CI on the exact head, the installer link; after PR 26 merges, a driver step for `Show last 20 matches stats`; a new capture with the missing calls would let the simulator cover party marks, names and the recap.
+
 ## Review fixes, UI part - 2026-12-08
 
 - **User request:** Step 2 of the 2026-12-08 run plan, UI thread: fix the `ui/` findings of `docs/review-2026-12.md` (PR #21), test first; the Rust thread owns `src-tauri/` and `crates/`.

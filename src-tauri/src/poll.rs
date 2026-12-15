@@ -1026,6 +1026,8 @@ impl Poller {
         }
         // VALORANT is running and its stage is on screen: the first verdict.
         self.settle();
+        // R221: a Deathmatch starts or ends with no roster change (R41).
+        crate::details::refresh_open_if_header_flips(&self.st).await;
         Ok(())
     }
 

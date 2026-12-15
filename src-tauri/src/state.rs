@@ -1990,6 +1990,9 @@ pub struct AppState {
     details_synced: Mutex<HashMap<String, SyncClaim>>,
     /// Woken when a claimed sync ends, kept or given back (R216).
     details_sync_ended: tokio::sync::Notify,
+    /// A failed open sync's backoff (user, 2026-12-15): when it failed and
+    /// how many times in a row ([`Self::details_sync_backing_off`]).
+    details_failed: Mutex<HashMap<String, (Instant, u32)>>,
     /// R160: players whose Details sync is waiting out a hold to run again
     /// (`commands::details_sync_job`): one waiting job per player.
     details_rerun: Mutex<HashSet<String>>,
@@ -2142,6 +2145,7 @@ impl AppState {
             content: Mutex::new(ContentFetch::default()),
             tables: tokio::sync::Mutex::new(TablesStatus::default()),
             details_synced: Mutex::new(HashMap::new()),
+            details_failed: Mutex::new(HashMap::new()),
             details_sync_ended: tokio::sync::Notify::new(),
             details_rerun: Mutex::new(HashSet::new()),
             skins_inflight: Mutex::new(HashMap::new()),
@@ -3399,9 +3403,31 @@ impl AppState {
         self.details_sync_ended.notify_waiters();
     }
 
+    /// An open's sync of `puuid` failed (the competitive-updates call): the
+    /// next open waits out [`crate::more_info::backoff`] of the failures in a
+    /// row before it tries again, instead of retrying on every open (user,
+    /// 2026-12-15). Its claim is given back as before, so the request button
+    /// keeps its own backoff.
+    pub(crate) fn note_details_sync_failed(&self, puuid: &str) {
+        let mut map = lock(&self.details_failed);
+        let failures = map.get(puuid).map_or(0, |(_, n)| *n);
+        map.insert(
+            puuid.to_string(),
+            (Instant::now(), failures.saturating_add(1)),
+        );
+    }
+
+    /// Whether `puuid`'s last open sync failed less than its backoff ago.
+    pub(crate) fn details_sync_backing_off(&self, puuid: &str) -> bool {
+        lock(&self.details_failed)
+            .get(puuid)
+            .is_some_and(|(at, n)| at.elapsed() < crate::more_info::backoff(*n))
+    }
+
     /// The claimed sync got its data: the claim stays for the rest of its
     /// [`DETAILS_RESYNC_AFTER`] as "synced", no longer "running" (R216).
     pub(crate) fn finish_details_sync(&self, puuid: &str) {
+        lock(&self.details_failed).remove(puuid);
         if let Some(c) = lock(&self.details_synced).get_mut(puuid) {
             c.running = false;
         }

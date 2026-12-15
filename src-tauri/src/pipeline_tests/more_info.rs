@@ -187,6 +187,35 @@ async fn a_failed_request_backs_off_and_its_claim_is_given_back() {
 }
 
 #[tokio::test]
+async fn a_failed_open_sync_waits_before_the_next_open_tries_again() {
+    // Approved 2026-12-15: a profile opened from History or Saved whose sync
+    // failed is not synced again on every reopen; it waits out the same
+    // backoff as the request button (15 s, doubling).
+    let h = harness().await;
+    h.st.set_session(Some(h.session.clone()));
+    // OTHER's competitive updates answer 500 (the harness's default).
+    crate::commands::player_details_with(&h.st, OTHER, true)
+        .await
+        .unwrap();
+    wait_until("the sync failed", || h.st.details_sync_backing_off(OTHER)).await;
+    let asked = count(&h.server, "GET", &comp_of(OTHER)).await;
+    assert!(asked >= 1);
+    for _ in 0..3 {
+        crate::commands::player_details_with(&h.st, OTHER, true)
+            .await
+            .unwrap();
+    }
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(
+        count(&h.server, "GET", &comp_of(OTHER)).await,
+        asked,
+        "no retry inside the backoff"
+    );
+    // The request button is not blocked by it (its own backoff applies).
+    assert!(h.st.claim_details_sync(OTHER));
+}
+
+#[tokio::test]
 async fn requests_run_one_at_a_time_in_the_order_pressed() {
     let h = harness().await;
     h.st.set_session(Some(h.session.clone()));

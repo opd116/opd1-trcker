@@ -201,7 +201,9 @@ pub(crate) async fn player_details_with(
     }
 
     if let Some(session) = session {
-        if syncs && st.claim_details_sync(&puuid) {
+        // A failed sync of this player waits out its backoff first (user,
+        // 2026-12-15).
+        if syncs && !st.details_sync_backing_off(&puuid) && st.claim_details_sync(&puuid) {
             let puuid = puuid.clone();
             let st = st.clone();
             tauri::async_runtime::spawn(async move {
@@ -225,7 +227,8 @@ pub(crate) const DETAILS_HOLD_RERUNS: u32 = 3;
 /// may try at once instead of waiting out the 120 s. After a hold the sync
 /// runs again once the hold is over (`slack` after it), but only while this
 /// player's page is still the open one, and at most [`DETAILS_HOLD_RERUNS`]
-/// times. A failure is not run again by itself (the next open does).
+/// times. A failure is not run again by itself (the next open does, once
+/// its backoff is over: `note_details_sync_failed`).
 pub(crate) async fn details_sync_job(
     st: Arc<AppState>,
     session: Arc<RiotSession>,
@@ -246,6 +249,7 @@ pub(crate) async fn details_sync_job(
                 return;
             }
             DetailsSync::Failed => {
+                st.note_details_sync_failed(&puuid);
                 st.release_details_sync(&puuid);
                 return;
             }

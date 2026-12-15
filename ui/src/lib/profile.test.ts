@@ -16,6 +16,7 @@ import {
   recordCounts,
   recordParts,
   relStamp,
+  rememberedNote,
   statCells,
 } from "./profile";
 import type { EncounterDetailRow, LiveState, MatchSummary, Meta, PlayerCard, PlayerDetails } from "./types";
@@ -89,6 +90,25 @@ function details(over: Partial<PlayerDetails> = {}): PlayerDetails {
     ...over,
   };
 }
+
+describe("rememberedNote (profile subtitle, R145 source)", () => {
+  const rem = (source: "ownMatch" | "otherMatch" | "seen") =>
+    ({ kind: "remembered", name: "Rook", tag: "4413", source, fromMapId: null, fromStartMs: null }) as const;
+  it("names a match only when a match showed the name", () => {
+    expect(rememberedNote(rem("ownMatch"))).toBe(" · name remembered from an earlier match");
+    expect(rememberedNote(rem("otherMatch"))).toBe(" · name remembered from an earlier match");
+  });
+  it("says `seen before` for a name-service answer, never `from an earlier match` (it came from no match)", () => {
+    expect(rememberedNote(rem("seen"))).toBe(" · name seen before");
+  });
+  it("adds nothing for a visible, hidden or missing name", () => {
+    expect(rememberedNote({ kind: "visible", name: "Mara", tag: "7788" })).toBe("");
+    expect(rememberedNote({ kind: "hiddenPlayer" })).toBe("");
+    expect(rememberedNote({ kind: "hiddenAgent", agentId: "cypher" })).toBe("");
+    expect(rememberedNote(null)).toBe("");
+    expect(rememberedNote(undefined)).toBe("");
+  });
+});
 
 describe("nameView (hidden-name rules)", () => {
   it("shows a visible Riot ID with its tag", () => {

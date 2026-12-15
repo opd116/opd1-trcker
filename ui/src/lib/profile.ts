@@ -65,6 +65,16 @@ export function nameView(n: DisplayName | null | undefined, meta: Meta | null): 
   }
 }
 
+/**
+ * The profile subtitle's note after the level for a remembered name (L8 of the 2026-12 review): worded by where the
+ * name came from (R145), like the name's tooltip. A match (`ownMatch`/`otherMatch`) showed it: `from an earlier
+ * match`; a name-service answer from when the player was visible (`seen`) is no match: `seen before`.
+ */
+export function rememberedNote(n: DisplayName | null | undefined): string {
+  if (n?.kind !== "remembered") return "";
+  return n.source === "seen" ? " · name seen before" : " · name remembered from an earlier match";
+}
+
 /** A sentence that starts with the player's reference: `This player`, capitalised. */
 const cap = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
 

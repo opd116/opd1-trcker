@@ -27,11 +27,13 @@ mod pipeline_tests;
 mod poll;
 mod rank_retry;
 mod roster;
-mod startup_notice;
 mod state;
 mod store;
 mod sync;
 mod v2;
+
+// R221: the native message when setup fails.
+mod startup_notice;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

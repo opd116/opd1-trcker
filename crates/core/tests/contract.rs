@@ -609,6 +609,7 @@ fn player_details_value() -> Value {
 
     let details = PlayerDetails {
         card: known,
+        scope: opd1_core::model::ProfileScope::Act20,
         recent,
         top_teammates,
         loadout,
@@ -1261,6 +1262,7 @@ fn wire_keys_are_the_ones_spec_7_1_spells() {
         keys(&golden),
         spec(&[
             "card",
+            "scope",
             "recent",
             "topTeammates",
             "loadout",

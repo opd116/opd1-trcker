@@ -266,6 +266,17 @@ async fn puts(h: &Harness) -> usize {
         .count()
 }
 
+/// A dodge (Agent Select -> Lobby) played no match: nobody is synced again
+/// and no name is asked again (user, 2026-12-15); the stored name stays.
+async fn assert_names_not_asked_again(h: &Harness, puts_before: usize) {
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    assert!(
+        lock(&h.st.live).known_names.contains_key(OTHER),
+        "still known"
+    );
+    assert_eq!(puts(h).await, puts_before, "no new name-service request");
+}
+
 /// The rename rule is untouched: a stage reset asks name-service again.
 async fn assert_names_asked_again(h: &Harness, puts_before: usize) {
     wait_until("the Lobby asks name-service again after the reset", || {
@@ -292,8 +303,8 @@ async fn a_dodge_back_to_the_lobby_keeps_a_name_the_db_already_stores() {
     assert_eq!(h.st.live_state().stage, Stage::Pregame);
     wait_for_named_but_stale(&h).await;
 
-    // A dodge: the Lobby again. OTHER stays on the roster (same party), the
-    // sync state — and with it the in-memory names — resets.
+    // A dodge: the Lobby again. OTHER stays on the roster (same party); no
+    // match was played, so the sync state and the in-memory names stay.
     let events_before = h.live_events().len();
     let puts_before = puts(&h).await;
     *cell.lock().unwrap() = Some(blob("MENUS", "competitive"));
@@ -305,7 +316,7 @@ async fn a_dodge_back_to_the_lobby_keeps_a_name_the_db_already_stores() {
         .any(|s| s.roster.puuid == OTHER));
 
     assert_lobby_never_blanks_other(&h, events_before);
-    assert_names_asked_again(&h, puts_before).await;
+    assert_names_not_asked_again(&h, puts_before).await;
     poller.stop_worker();
 }
 
@@ -419,7 +430,7 @@ async fn a_failed_roster_fetch_after_the_reset_shows_the_stored_name_on_the_retr
         want_name(),
         "the retry install shows the name the DB stores"
     );
-    assert_names_asked_again(&h, puts_before).await;
+    assert_names_not_asked_again(&h, puts_before).await;
     poller.stop_worker();
 }
 
@@ -620,7 +631,7 @@ async fn a_hidden_player_carried_through_a_reset_shows_the_remembered_name_the_d
         from_start_ms: Some(start),
     };
 
-    // A dodge: the Lobby. HIDDEN stays in the party and the sync state resets.
+    // A dodge: the Lobby. HIDDEN stays in the party; the rows are reread.
     let events_before = h.live_events().len();
     *cell.lock().unwrap() = Some(blob("MENUS", "competitive"));
     poller.presence_tick(&h.session).await.unwrap();

@@ -37,7 +37,9 @@ test("another player: name, header actions, encounters, loadout, maps, recent ro
   await expect(d.getByRole("button", { name: "Saved" })).toHaveAttribute("aria-pressed", "true");
   await expect(d.getByRole("button", { name: "Competitive stats" })).toHaveCount(0);
   await expect(d.getByText("CURRENT RANK")).toBeVisible();
-  for (const l of ["K/D", "Headshot %", "Win rate", "Record", "Avg ACS"]) await expect(d.getByText(l, { exact: true })).toBeVisible();
+  for (const l of ["K/D", "Headshot %", "Win rate", "Record"]) await expect(d.getByText(l, { exact: true })).toBeVisible();
+  // R222: no Average ACS in the profile.
+  await expect(d.getByText("Avg ACS", { exact: true })).toHaveCount(0);
   await expect(d.getByText("Net RR", { exact: true })).toHaveCount(0);
   await expect(d.getByRole("button", { name: /Open scoreboard$/ }).first()).toBeVisible();
   await expect(d.getByText("LOADOUT")).toBeVisible();

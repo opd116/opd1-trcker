@@ -38,6 +38,7 @@ import type {
   PlayerCard,
   PlayerDetails,
   PlayerMarks,
+  ProfileScope,
   Rank,
   RankChange,
   RankSummary,
@@ -289,6 +290,7 @@ test("R216: the more-info descriptor agrees with types.ts", () => {
 test("the collection descriptors agree with types.ts", () => {
   type Weapon = Collection["weapons"][number];
   expectTypeOf<(typeof enums.edition)[number]>().toEqualTypeOf<Edition>();
+  expectTypeOf<(typeof enums.profileScope)[number]>().toEqualTypeOf<ProfileScope>();
   expectTypeOf<keyof typeof shapes.OwnedSkin>().toEqualTypeOf<keyof OwnedSkin>();
   expectTypeOf<keyof typeof shapes.WeaponInfo>().toEqualTypeOf<keyof Weapon>();
   expectTypeOf<keyof typeof shapes.Collection>().toEqualTypeOf<keyof Collection>();

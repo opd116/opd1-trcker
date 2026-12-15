@@ -24,7 +24,7 @@
   {#if text.endsWith('%')}{text.slice(0,-1)}<small class="percent-unit">%</small>{:else}{text}{/if}
 {/snippet}
 
-<div class="compact-player" class:alternate class:self={row?.isSelf} class:selected={row?.selected}
+<div class="compact-player" class:alternate class:self={row?.isSelf} class:mine={row?.mine} class:selected={row?.selected}
   role="button" tabindex={row ? 0 : -1} aria-hidden={row ? undefined : 'true'} aria-label={row ? `${row.aria}${peak ? `. Peak ${emblem?.name ?? (card?.peak === undefined ? 'loading' : 'unavailable')}` : ''}` : undefined} data-row={row ? '1' : undefined}
   onclick={(e) => { if (row) onopen(row.puuid, e.currentTarget); }} onkeydown={key}>
   <div class="party-gutter" style:--party={row?.party?.color}>
@@ -92,6 +92,8 @@
   .compact-player:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;isolation:isolate}
   .compact-player:focus-visible:before,.compact-player:focus-visible .party-gutter{z-index:-1}
   .alternate{background:var(--row-alternate)}.compact-player:hover,.selected{background:var(--row-hover)}.self:before{content:'';position:absolute;inset:0 auto 0 0;width:2px;background:var(--accent)}
+  /* R222 (user's choice A): the user's row and their own party's rows: a 3px red edge and a light red tint. */
+  .mine:not(:hover):not(.selected){background:var(--accent-faint)}.mine:before{content:'';position:absolute;inset:0 auto 0 0;width:3px;background:var(--accent)}
   .identity{display:flex;gap:8px;align-items:center;min-width:0}.portrait{width:36px;height:36px;flex:none;overflow:hidden;border:1px solid var(--line-media);border-radius:6px;background:var(--skel)}.portrait.party{border:2px solid var(--party)}.portrait img{display:block;width:100%;height:100%;object-fit:contain}
   .names{min-width:0;flex:1}.name-line{display:flex;align-items:center;gap:5px;white-space:nowrap}.name-line strong{font:600 15px/18px var(--font);overflow:hidden;text-overflow:ellipsis;min-width:0}.name-line strong.hidden{font-style:italic}.remembered{text-decoration:underline dotted;text-underline-offset:2px}.remembered-icon{width:13px;height:13px;flex:none}.you{color:var(--accent-text);font:600 11px/1 var(--font)}
   /* Pin the dotted stroke's metrics at fractional Windows display scales, retaining ellipsis and the approved

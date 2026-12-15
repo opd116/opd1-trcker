@@ -162,6 +162,8 @@ export interface RowView {
   /** The agent tile's border. */
   agentBorder: string;
   isSelf: boolean;
+  /** R222 (user's choice A, 2026-12-15): the user's row or a member of their own party: red left edge + light tint. */
+  mine: boolean;
   level: string | undefined;
   subColor: string;
   smurf: string | null;
@@ -289,6 +291,7 @@ export function rowView(c: PlayerCard, i: number, list: readonly PlayerCard[], c
     picking,
     agentBorder: picking ? "1px dashed var(--line-strong)" : party ? `1px solid ${rgba(party.color, 0.7)}` : "1px solid var(--line-media)",
     isSelf: c.isSelf,
+    mine: c.isSelf || c.isSelfParty,
     level: lv,
     subColor: smurf ? "var(--warn-text)" : picking ? "var(--text-2)" : "var(--text-label)",
     smurf,

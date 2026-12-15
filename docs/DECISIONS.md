@@ -1600,6 +1600,21 @@ Every ruling made while building OPD1 TRCKER, in number order (R1 to R176). Each
 - **Cost:** a wrong call on 5 would show a plain name the user thinks should look remembered; a one-line change in `details::offscreen_card`.
 - **Status:** active.
 
+### R222 - Profile stats lock: last 5 until unlocked, last 20 on request (2026-12-15)
+
+- **What:** a profile opened from Live or Glance (another player, not in the user's party) is built from that player's **last 5** stored competitive matches: Recent matches (up to 5), Top teammates and Map performance count those 5, and **K/D and HS% are not shown at all**: they sit blurred under a lock that explains that unlocking shows the last 20 matches' stats, with the button `Show last 20 matches stats` (the R216 request, one Rust queue). Opening asks Riot nothing; the press fetches the current act's last 20 competitive matches (only the ones not in the DB) and the whole page switches to them (K/D, HS%, Recent up to 8, teammates, maps). Average ACS is removed from the profile.
+- **Lock reset:** the unlock is per player and lasts until the match with them ends or Agent Select is dodged (back to the menus without a match); a new match resets it too. The fetched matches stay in the DB.
+- **Party:** the user's own party members are always on their last 5 (row and profile), with no lock and no last-20 request, from any screen.
+- **User's own page:** the current act's last 20, with no lock and no sync on open; its matches come from the live sync and the own-history backfill (app start, after each match).
+- **Elsewhere:** a profile opened from History, Saved players or a scoreboard keeps syncing by itself (R216).
+- **Wire:** `PlayerDetails.scope` = `last5` | `act20`.
+- **Row mark (point 7, user's choice A, 2026-12-15):** the user's own row and their own party members' rows on Live get a 3px red left edge (`--accent`) and a light red tint (`--accent-faint`); Glance rows of the same players carry its existing own-row tint and red border. Other parties keep their spines. Option B (red portrait frame + red name) was not chosen.
+- **Why:** the user found the R216 button useless (the visible change was small, 2026-12-09) and chose this plan (2026-12-15), with answers: hidden under the lock, not last-5 numbers; last 20 = current act ranked; the other sections follow the scope; own page last 20 refreshed only at set moments.
+- **Status:** active. Supersedes R216's "Request more information" button text and its unlocked-by-default K/D/HS%, and R116's Average ACS cell.
+
+### R223 - Suggestions 2, 3, 4, 7 and 8 of the 2026-12 review are cancelled (2026-12-15)
+
+- **What:** the user cancelled suggestions 2 (party: different party ids mean no party), 3 (skip competitive updates when history is unchanged), 4 (Riot local websocket instead of the 2 s presence poll), 7 (Range with Deathmatch selected and no Range fields) and 8 (small CPU/RAM savings) for good. They are not to be suggested again; if the user wants one later, they will plan it themselves.
 ### R224 - Live-match simulator on the user's real captures (2026-12-15)
 
 - **What:** a saved, repeatable mechanism that plays the user's captured evening (2026-12-03 bundles, R215) through the whole app as if it were live: the real Rust backend and poll loop on a mock Riot client that answers only with the captured answers, the release UI bundle in Chromium as WebView2 on Windows through an HTTP bridge, the app's and page's clocks at each capture's time, screenshots and checks at every step (`npm --prefix ui run sim`, `docs/simulation.md`). CI runs it on every push and uploads the screenshots.
@@ -1638,4 +1653,6 @@ Each row is a dated block of `docs/requirements-raw.md`, in file order. That fil
 | 2026-12-08 | `2026-12-08 — دورتين زيادة (R216 ينبني)` | Two more rounds of improvements and fixes on Claude's own judgment; the deferred `Request more information` button is built in the first (R216 active). |
 | 2026-12-08 | `2026-12-08 — تحديث أمني للمكتبات (R220)` | Security update of the Rust crates (rusqlite 0.41 / SQLite 3.54.1, cookie, url, rustix, tokio, serde_json); one-time self-merge authorization for that PR (R220). |
 | 2026-12-11 | `2026-12-11 — موافقة على اقتراحات 1 و5 و6 من مراجعة ديسمبر (R221)` | Approved: a Windows message when the app can't start or open its data; after the match the profile header shows a once-hidden player's known name plainly; Live/Glance say `Hidden Player` with tip `Hidden name` (R221). |
+| 2026-12-15 | `2026-12-15 — قفل إحصائيات آخر 20 في البروفايل (R222)` | Profile from Live: last 5, K/D and HS% hidden under a lock with `Show last 20 matches stats`; lock resets when the match ends or on a dodge; party last 5 only; own page last 20; Avg ACS removed (R222). |
+| 2026-12-15 | `2026-12-15 — إلغاء اقتراحات 2 و3 و4 و7 و8 (R223)` | Suggestions 2, 3, 4, 7, 8 cancelled for good; the user will plan them himself if wanted (R223). |
 | 2026-12-15 | `2026-12-15 — محاكاة مباراة حية من الملفات المحفوظة (R224)` | A saved mechanism that tests the whole app as in a live match from the user's captures, used as they are; relied on instead of real use (R224). |

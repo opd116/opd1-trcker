@@ -33,6 +33,8 @@ The name is spelled `OPD1 TRCKER` on purpose. Never "correct" it to TRACKER.
 | R219 | 2026-12-08 | active | Lightness pass: pages other than Live and the profile drawer load on first open; WebView2 low memory target while hidden; 520px `mapThumb` for small map boxes |
 | R220 | 2026-12-08 | active | Security update: rusqlite 0.41 (SQLite 3.54.1), cookie, url, rustix, tokio, serde_json; old-SQLite DB fixtures prove the upgrade |
 | R221 | 2026-12-11 | active | Native message when startup or the DB open fails; off-screen profile of a once-hidden player shows the known name plainly between matches; Live/Glance `Hidden Player` + tip `Hidden name` |
+| R222 | 2026-12-15 | active | Profile from Live: last 5, K/D/HS% hidden under a lock with `Show last 20 matches stats` (current act's 20); reset on match end or dodge; party last 5; own page act-20 without sync; Avg ACS removed |
+| R223 | 2026-12-15 | active | Review suggestions 2, 3, 4, 7, 8 cancelled for good |
 | R224 | 2026-12-15 | active | Live-match simulator: the whole app on the real captures (real backend + release UI as WebView2, clocks at capture time), `npm --prefix ui run sim`, in CI with screenshots |
 
 
@@ -96,6 +98,7 @@ The name is spelled `OPD1 TRCKER` on purpose. Never "correct" it to TRACKER.
 
 **Card indicators** (one meaning, one look, each explained by a tooltip; no visible legend):
 - Outline around the card = the user's own card.
+- (R222, user's choice A) 3px red left edge + light red tint = the user's own row and their own party members' rows (Glance: the own-row tint and red border on the same rows).
 - Solid left party spine with small arrows into the portraits + party-coloured portrait frame = detected party (R208, R209: solid for likely and confirmed alike). Tooltip `Party · likely` / `Party · confirmed`.
 - ⟲ + count = past competitive matches with the user (see Encounters).
 - Eye-off icon + dotted-underlined name + tag = hidden player's name remembered by the DB, from any source (R145). The tooltip names the source: `Hidden name · known from your match` or `Hidden name · known from a past match`, each + map · date; `Hidden name · seen before` + date only.
@@ -107,8 +110,8 @@ The name is spelled `OPD1 TRCKER` on purpose. Never "correct" it to TRACKER.
 - **Top 3 Teammates** for the current act, with full names and shared match count. Computed from the last 20 current-act comp matches plus any older matches already in the DB.
 - **Loadout:** Vandal, Phantom, Operator, and Sheriff skins, in the equipped chroma. The user's own loadout comes from personalization v3 (`/personalization/v3/players/{puuid}/playerloadout`; v2 returns 404 on every shard, R148).
 - Encounter history with the user (see Smart data).
-- Hero stats: Win%, Games, W / L for the current act; K/D and HS% from the last ≤20 current-act competitive matches (tooltip `Last N competitive · this act`) (R116, user 2026-09-29).
-- (R216) A profile opened from Live (Glance included) is built from what is stored; its Riot sync (competitive updates, up to 20 match-details, the rank refresh) runs only when the user presses `Request more information` (one queue in Rust, one request per player, backoff after a failure; the state survives a close, an account change or a new match clears it). The user's own page and opens from any other screen sync by themselves.
+- Hero stats: Win%, Games, W / L for the current act; K/D and HS% from the last ≤20 current-act competitive matches (tooltip `Last N competitive · this act`) (R116, user 2026-09-29); locked from Live until requested (R222).
+- (R216, R222) A profile opened from Live (Glance included) of another player outside the user's party is built from their **last 5** stored competitive matches (Recent, Top teammates, Map performance) and shows **no K/D or HS%**: those sit blurred under a lock with `Show last 20 matches stats`. Pressing it runs the R216 request (one queue in Rust, one request per player, backoff after a failure: competitive updates, up to 20 match-details, the rank refresh) and the page switches to the current act's last 20. The unlock lasts until the match with that player ends or Agent Select is dodged (a new match or an account change clears it too). Party members: always last 5, no lock, no request. The user's own page shows the act's last 20 and never syncs on open (live sync + backfill keep it). Opens from any other screen sync by themselves. Average ACS is not in the profile (R222).
 - Clicking a recent match or an encounter row opens **Match Details** (the design's scoreboard: ACS, K/D/A, +/−, ADR, HS%, half scores, rank per player). Hidden-name rules apply inside it (see Hidden names).
 
 **Competitive data** (the Comp screen, formerly My Stats; scrolling allowed; period is the current act):

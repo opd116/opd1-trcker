@@ -87,7 +87,13 @@ async function bootInTauri(page: Page): Promise<void> {
           more_info: {},
           player_marks: { saved: [], notes: {}, notSmurf: [] },
           profile_extras: { puuid: args?.puuid, maps: [], liveMates: [] },
-          player_details: (d.details as Record<string, unknown>)[args?.puuid ?? ""],
+          // R222: a Live open (no sync) of another player outside the party is their last 5, as Rust builds it.
+          player_details: ((x) =>
+            x && (args as Record<string, unknown> | undefined)?.sync === false && !x.card.isSelf && !x.card.isSelfParty
+              ? { ...x, scope: "last5", heroKd: null, heroHs: null, heroMatches: 0, recent: x.recent.slice(0, 5) }
+              : x)(
+            (d.details as Record<string, { card: { isSelf: boolean; isSelfParty: boolean }; recent: unknown[] }>)[args?.puuid ?? ""],
+          ),
           match_details: (d.matches as Record<string, unknown>)[args?.matchId ?? ""],
         };
         return structuredClone(table[cmd] ?? null);
@@ -222,11 +228,11 @@ test.describe("close_details / close_match", () => {
 });
 
 // R216 on the real Tauri path: what the drawer sends and how it follows Rust's `"moreInfo"` events.
-test.describe("Request more information (R216)", () => {
+test.describe("Show last 20 matches stats (R216, R222)", () => {
   const args = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as Fake).__args.slice());
   const emit = (page: Page, event: string, payload: unknown) =>
     page.evaluate(([e, p]) => (window as unknown as Fake).__emit(e as string, p), [event, payload] as const);
-  const more = (page: Page) => dialog(page).getByRole("button", { name: "Request more information" });
+  const more = (page: Page) => dialog(page).getByRole("button", { name: "Show last 20 matches stats" });
 
   test("a Live open asks without a sync; the press sends request_more_info; the events drive the button", async ({ page }) => {
     await bootInTauri(page);

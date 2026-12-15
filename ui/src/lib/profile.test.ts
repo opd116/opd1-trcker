@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   agoLong,
-  avgAcs,
   encounterView,
   exactStamp,
   liveMateChips,
@@ -18,6 +17,8 @@ import {
   relStamp,
   rememberedNote,
   statCells,
+  statsLocked,
+  LOCKED_TIP,
 } from "./profile";
 import type { EncounterDetailRow, LiveState, MatchSummary, Meta, PlayerCard, PlayerDetails } from "./types";
 
@@ -87,6 +88,7 @@ function details(over: Partial<PlayerDetails> = {}): PlayerDetails {
     heroKd: 1.52,
     heroHs: 0.29,
     heroMatches: 14,
+    scope: "act20",
     ...over,
   };
 }
@@ -220,17 +222,37 @@ describe("recordParts / recordCounts (typed W/L, never parsed from a string)", (
 describe("statCells", () => {
   it("names each stat's scope in its tooltip", () => {
     const s = statCells(card(), details(), { highlight: true });
-    expect(s.map((x) => x.label)).toEqual(["K/D", "Headshot %", "Win rate", "Record", "Avg ACS"]);
-    expect(s.map((x) => x.value)).toEqual(["1.52", "29%", "60%", "6–4", "230"]);
+    // R222: no Average ACS.
+    expect(s.map((x) => x.label)).toEqual(["K/D", "Headshot %", "Win rate", "Record"]);
+    expect(s.map((x) => x.value)).toEqual(["1.52", "29%", "60%", "6–4"]);
     expect(s[0]!.tip).toBe("Kills per death\nLast 14 competitive · this act");
     expect(s[2]!.tip).toBe("6 wins in 10 games\nThis act · competitive");
-    expect(s[4]!.tip).toBe("Average combat score per match\nLast 2 competitive");
     expect(s[0]!.color).toBe("#00C853"); // hero K/D 1.52 is strong green, strongest band starts at 1.24
   });
-  it("skeletons the details stats while loading; omits Avg ACS when no row has one", () => {
-    expect(statCells(card(), null, { highlight: true }).map((x) => x.value)).toEqual([undefined, undefined, "60%", "6–4", undefined]);
-    const none = statCells(card(), details({ recent: [match({ acs: null })] }), { highlight: true });
-    expect(none.map((x) => x.label)).not.toContain("Avg ACS");
+  it("R222: a party member's last-5 numbers name their scope without the act", () => {
+    const s = statCells(card({ isSelfParty: true }), details({ scope: "last5", heroMatches: 5 }), { highlight: true });
+    expect(s[0]!.tip).toBe("Kills per death\nLast 5 competitive");
+    expect(s[0]!.locked).toBeUndefined();
+  });
+  it("skeletons the details stats while loading", () => {
+    expect(statCells(card(), null, { highlight: true }).map((x) => x.value)).toEqual([undefined, undefined, "60%", "6–4"]);
+  });
+  it("R222: locked, K/D and HS% carry no real value, only a stand-in; the rest stay", () => {
+    const s = statCells(card(), details({ scope: "last5", heroKd: null, heroHs: null, heroMatches: 0 }), { highlight: true, locked: true });
+    expect(s.slice(0, 2).map((x) => [x.label, x.locked, x.tip])).toEqual([
+      ["K/D", true, LOCKED_TIP],
+      ["Headshot %", true, LOCKED_TIP],
+    ]);
+    expect(s.slice(0, 2).map((x) => x.value)).toEqual(["0.00", "00%"]);
+    expect(s.slice(2).map((x) => x.value)).toEqual(["60%", "6–4"]);
+    expect(s.slice(2).some((x) => x.locked)).toBe(false);
+  });
+  it("R222: the lock is for another player's last-5 page outside the user's party only", () => {
+    expect(statsLocked(null)).toBe(false);
+    expect(statsLocked(details())).toBe(false);
+    expect(statsLocked(details({ scope: "last5" }))).toBe(true);
+    expect(statsLocked(details({ scope: "last5", card: card({ isSelfParty: true }) }))).toBe(false);
+    expect(statsLocked(details({ scope: "last5", card: card({ isSelf: true }) }))).toBe(false);
   });
   it("adds Net RR for the user only", () => {
     const self = statCells(card({ isSelf: true }), details(), { highlight: true, netRr: 293, netGames: 59 });
@@ -356,7 +378,7 @@ describe("encounterView", () => {
   });
 });
 
-describe("mapRows / loadoutTile / avgAcs", () => {
+describe("mapRows / loadoutTile", () => {
   it("colours the bar by win rate", () => {
     const r = mapRows([{ id: "lotus", games: 10, wins: 6, losses: 4, winrate: 0.6, netRr: 24, kd: 1, acs: 200 }], META)[0]!;
     expect(r).toMatchObject({ map: "Lotus", wr: 60, record: "6–4", recordParts: { wins: 6, losses: 4 }, barColor: "var(--win)" });
@@ -375,10 +397,6 @@ describe("mapRows / loadoutTile / avgAcs", () => {
       skin: "Standard Sheriff",
       edition: null,
     });
-  });
-  it("averages the known ACS values", () => {
-    expect(avgAcs([match({ acs: 200 }), match({ acs: 300 }), match({ acs: null })])).toEqual({ acs: 250, n: 2 });
-    expect(avgAcs([match({ acs: null })])).toBeNull();
   });
 });
 

@@ -41,7 +41,7 @@ import {
 
 export type SceneName =
   | "boot" | "closed" | "closed-empty" | "lobby1" | "lobby2" | "lobby2-loading" | "lobby2-unranked" | "lobby3" | "lobby4" | "lobby5"
-  | "pregame" | "pregame-nomap" | "pregame-loading" | "ingame" | "ingame-longnames" | "ingame-parties4" | "ingame-trio-duo" | "ingame-parties-split" | "ingame-partial" | "ingame-unranked"
+  | "pregame" | "pregame-nomap" | "pregame-loading" | "ingame" | "ingame-longnames" | "ingame-parties4" | "ingame-trio-duo" | "ingame-parties-split" | "ingame-myparty" | "ingame-partial" | "ingame-unranked"
   | "ingame-loading" | "ingame-nometa" | "ingame-remembered" | "ingame-rr-unknown"
   | "details" | "details-more" | "details-self" | "details-hidden" | "details-empty" | "details-loading" | "details-longnames" | "details-partial"
   | "details-nostats"
@@ -177,6 +177,11 @@ function enemyTrioDuo(): PlayerCard[] {
   const p = parties4();
   for (let i = 5; i < 10; i++) p[i]!.party = { group: i < 8 ? 2 : 3, confirmed: i < 8 };
   return p;
+}
+
+/** R222 (point 7): the user in a trio, Sable and Vesper being the user's own party (no spine, no ⟲). */
+function myParty(): PlayerCard[] {
+  return roster().map((c, i): PlayerCard => (i === 1 || i === 2 ? { ...c, isSelfParty: true, party: null, encounters: null } : c));
 }
 
 /** DEV-only regression fixture (R218): party members not side by side, as Riot's roster order often has them —
@@ -437,6 +442,7 @@ export const SCENES: Record<SceneName, Scene> = {
   "ingame-parties4": { live: ingame(parties4()), route: LIVE_ROUTE },
   "ingame-trio-duo": { live: ingame(enemyTrioDuo()), route: LIVE_ROUTE },
   "ingame-parties-split": { live: ingame(partiesSplit()), route: LIVE_ROUTE },
+  "ingame-myparty": { live: ingame(myParty()), route: LIVE_ROUTE },
   "ingame-partial": { live: ingame(partial()), route: LIVE_ROUTE },
   "ingame-unranked": { live: unrankedLive, route: LIVE_ROUTE },
   "ingame-loading": { live: state("ingame", null, []), route: LIVE_ROUTE },
@@ -562,7 +568,7 @@ export function failNow(cmd: "details" | "match" | "collection" | "more"): boole
  * player who is hidden on that live screen follows the card (R93). Always a copy: the answer is the caller's
  * to mutate.
  */
-export async function resolveDetails(scene: string | null, puuid: string): Promise<PlayerDetails> {
+export async function resolveDetails(scene: string | null, puuid: string, sync = true, unlocked = false): Promise<PlayerDetails> {
   if (failNow("details")) throw new Error("demo: player_details failed");
   const s = sceneOf(scene);
   const own = s?.details?.[puuid];
@@ -571,7 +577,18 @@ export async function resolveDetails(scene: string | null, puuid: string): Promi
   const id = Object.keys(PUUID).find((k) => PUUID[k] === puuid);
   if (!id) throw new Error(`demo: no details for ${puuid}`);
   const live = s?.live?.players;
-  return detailsFor(id, live?.find((c) => c.puuid === puuid), live);
+  const d = detailsFor(id, live?.find((c) => c.puuid === puuid), live);
+  // R222, as Rust's `profile_scope`: a Live open (no sync) of another player before their last 20, or a party member
+  // from anywhere, is the player's last 5 with no hero K/D or HS%.
+  const party = d.card.isSelfParty && !d.card.isSelf;
+  const live5 = !sync && !d.card.isSelf && !unlocked;
+  // A party member keeps their last-5 K/D and HS% (no lock); the demo reuses the card's numbers.
+  return party ? { ...last5(d), heroKd: d.heroKd, heroHs: d.heroHs, heroMatches: 5 } : live5 ? last5(d) : d;
+}
+
+/** R222: `d` as the `last5` scope builds it: the newest 5 matches, no hero K/D or HS%. */
+export function last5(d: PlayerDetails): PlayerDetails {
+  return { ...d, scope: "last5", recent: d.recent.slice(0, 5), heroKd: null, heroHs: null, heroMatches: 0 };
 }
 
 /**

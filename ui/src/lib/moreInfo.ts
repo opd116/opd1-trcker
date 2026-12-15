@@ -1,9 +1,10 @@
-// R216: the profile drawer's `Request more information` button, from the player's request state (`moreInfo` store).
-// A profile opened from Live (Glance included) shows what is stored; Riot is asked for the rest (up to 20 matches this
-// act, the rank refresh) only through this button. Pure, so the states are tested without a drawer.
+// R216, R222: the profile lock's `Show last 20 matches stats` button, from the player's request state (`moreInfo`
+// store). A profile opened from Live (Glance included) shows the player's last 5 with K/D and HS% locked; Riot is asked
+// for the act's last 20 (and the rank refresh) only through this button. Pure, so the states are tested without a
+// drawer.
 import type { MoreInfo } from "./types";
 
-export const MORE_LABEL = "Request more information";
+export const MORE_LABEL = "Show last 20 matches stats";
 export const MORE_RETRY_LABEL = "Try again";
 
 export interface MoreButton {
@@ -19,8 +20,8 @@ export interface MoreButton {
 }
 
 /**
- * The button for `entry` at `nowMs`, or null when it is not shown: the request is done (the details event has
- * brought the data in). No entry: never asked since the last reset (an account change, a new match).
+ * The button for `entry` at `nowMs`, or null when it is not shown: the request is done (the details event brings the
+ * data in). No entry: never asked since the last reset (the match with that player ended, a dodge, an account change).
  */
 export function moreButton(entry: MoreInfo | undefined, nowMs: number): MoreButton | null {
   switch (entry?.state) {
@@ -29,7 +30,7 @@ export function moreButton(entry: MoreInfo | undefined, nowMs: number): MoreButt
         label: MORE_LABEL,
         disabled: false,
         busy: false,
-        tip: "Load this player's recent competitive matches from Riot (up to 20 this act)",
+        tip: "Load this player's last 20 competitive matches this act from Riot",
       };
     case "queued":
       return { label: MORE_LABEL, disabled: true, busy: true, tip: "Waiting for the request before it" };

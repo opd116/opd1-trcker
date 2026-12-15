@@ -1,6 +1,6 @@
 // DEV-only (R216): `request_more_info`, `more_info` and the `"moreInfo"` event answered in the browser, with no Rust.
 // Loaded through api.ts's DEV-guarded dynamic import, so `vite build` drops it. A request is queued, then loading, then
-// done, a moment each; the demo's details do not change (the real app rebuilds the open profile from what Riot sent).
+// done, a moment each; done pushes the open profile's act-20 page, as the real app's details event does (R222).
 //   ?more=queued|loading|done|failed   every demo player starts in that state (failed: still backing off)
 //   ?fail=more:N                       the first N requests fail
 import type { MoreInfoMap, MoreInfoState } from "../types";
@@ -35,6 +35,13 @@ function set(puuid: string, state: MoreInfoState, retryAtMs: number | null = nul
   for (const l of listeners) l(states);
 }
 
+/** As Rust's worker does once a request is done: the open profile is rebuilt on the act's last 20 (a details event). */
+async function pushAct20(puuid: string): Promise<void> {
+  const [{ resolveDetails }, { openDetails }] = await Promise.all([import("./scenes"), import("../stores")]);
+  const scene = new URLSearchParams(location.search).get("scene");
+  openDetails.event(await resolveDetails(scene, puuid, true));
+}
+
 export function demoMoreInfo(): MoreInfoMap {
   return current();
 }
@@ -52,7 +59,10 @@ export function demoRequestMoreInfo(puuid: string): void {
     set(puuid, "loading");
     setTimeout(() => {
       if (failNow("more")) set(puuid, "failed", Date.now() + DEMO_BACKOFF_MS);
-      else set(puuid, "done");
+      else {
+        set(puuid, "done");
+        void pushAct20(puuid);
+      }
     }, DEMO_LOADING_MS);
   }, DEMO_QUEUED_MS);
 }

@@ -35,8 +35,7 @@ export type Report = {
  */
 export async function installSimBridge(page: Page): Promise<void> {
   await page.route("http://img.localhost/**", async (route) => {
-    const url = new URL(route.request().url());
-    const res = await fetch(`${SIM}/img${url.pathname}`);
+    const res = await fetch(route.request().url().replace("http://img.localhost/", `${SIM}/img/`));
     await route.fulfill({
       status: res.status,
       contentType: res.headers.get("content-type") ?? "application/octet-stream",

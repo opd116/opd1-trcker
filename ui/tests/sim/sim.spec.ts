@@ -1,6 +1,7 @@
 // The live-match simulator's walk-through (docs/simulation.md): the user's real captured evening, played back through
 // the whole app. Menus → History, a scoreboard, Competitive → the Deathmatch → the Competitive match In Game (Glance,
-// a hidden player's profile and its `Request more information`, a scoreboard from it) → the next Agent Select.
+// a hidden player's profile and its `Request more information`) → the next Agent Select (a `Hidden Player` profile and
+// the scoreboard of one of its encounters with the user).
 //
 // Every step is a screenshot in test-results/sim/shots/ and a set of checks: no page error, nothing clipped or
 // overlapping, the design's type, no unwanted scrollbar on Live, no hidden player's real name anywhere on screen (R96),
@@ -96,7 +97,6 @@ test("a real evening, played back through the whole app", async ({ page }) => {
 
   // ── 1. The menus (17:53): the lobby, the user's own records ──
   await expect(page.getByText("In the lobby")).toBeVisible();
-  await expect(rows.first()).toBeVisible().catch(() => {});
   await shot("menus-lobby", { live: true });
 
   const nav = page.getByRole("navigation", { name: "Screens" });
@@ -143,19 +143,11 @@ test("a real evening, played back through the whole app", async ({ page }) => {
   await profileSettled(page, "ingame-profile", problems);
   await shot("ingame-profile");
   const more = dialog.locator("button.more");
-  if (await more.count()) {
-    await more.first().click();
-    await expect(dialog.locator("button.more[aria-busy='true']")).toHaveCount(0, { timeout: 120_000 });
-    await shot("ingame-profile-after-request");
-  } else {
-    problems.push("ingame-profile: no request button");
-  }
-  const recent = dialog.locator("[data-match], .recent [role=button], .recent button").first();
-  if (await recent.count()) {
-    await recent.click();
-    await shot("ingame-profile-scoreboard");
-    await back(page).click();
-  }
+  await expect(more).toHaveCount(1);
+  await more.click();
+  await expect(dialog.locator("button.more[aria-busy='true']")).toHaveCount(0, { timeout: 120_000 });
+  await shot("ingame-profile-after-request");
+
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 
@@ -164,14 +156,20 @@ test("a real evening, played back through the whole app", async ({ page }) => {
   await expect(rows).toHaveCount(5);
   await cardsSettled(page);
   await shot("agentselect", { live: true });
-  const hiddenMate = rows.filter({ hasText: "Hidden Player" }).first();
-  if (await hiddenMate.count()) {
-    await hiddenMate.click();
-    await expect(dialog).toBeVisible();
-    await profileSettled(page, "agentselect-profile", problems);
-    await shot("agentselect-profile");
-    await page.keyboard.press("Escape");
-  }
+  // The captured Agent Select has two teammates still hidden before locking.
+  await expect(rows.filter({ hasText: "Hidden Player" })).toHaveCount(2);
+  await rows.filter({ hasText: "Hidden Player" }).first().click();
+  await expect(dialog).toBeVisible();
+  await profileSettled(page, "agentselect-profile", problems);
+  await shot("agentselect-profile");
+  // That teammate played 5 competitive matches with the user: an encounter opens its scoreboard (hidden names apply
+  // inside it, R18); Back returns to the profile.
+  await dialog.locator('[aria-label="Encounters"] [data-row]').first().click();
+  await expect(back(page)).toBeVisible();
+  await shot("agentselect-encounter-scoreboard");
+  await back(page).click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // ── The backend's side ──
   const r = await report();

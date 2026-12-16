@@ -1,8 +1,15 @@
-# Current handoff — 2026-12-15
+# Current handoff — 2026-12-16
 
 ## Read first
 
 Read `AGENTS.md`, `CLAUDE.md`, then the relevant user requirements and decisions. No agent plugin, external design folder or special handoff command is required.
+
+## First simulator pass - 2026-12-16
+
+- **User request:** after PR 27, test the tracker with the simulator and fix what it finds; ordinary fixes just done and reported, anything radical described first (fhd, 2026-12-16, via the coordinator).
+- **Found and fixed (branch `claude/project-thread-ny6e80`):** hidden names in italic lost the tip of their last letter (Live rows, Glance, profile header, Top teammates, waiting view): the ellipsis box clipped the slant. `padding-right: 0.2em` on those, as History and the recap already had. `ui/tests/checks.ts` `checkText` now counts an italic last glyph's overhang and reports a cut by an ellipsis box whose text fits (upright glyphs unchanged).
+- **Looked at, not app bugs (capture gaps):** visible players' names `—` (no name-service answer captured), the duo partner shown with ⟲5 and no own-party mark (no party answer), Competitive's 5 act matches vs 20 chart points (only recent match-details captured).
+- **Verification:** `npm --prefix ui run sim` green; Playwright 375 passed / 37 skipped; vitest 725; `npm run check` 0/0.
 
 ## Live-match simulator (R224) - 2026-12-15
 

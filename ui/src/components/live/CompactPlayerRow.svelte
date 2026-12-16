@@ -95,7 +95,7 @@
   /* R222 (user's choice A): the user's row and their own party's rows: a 3px red edge and a light red tint. */
   .mine:not(:hover):not(.selected){background:var(--accent-faint)}.mine:before{content:'';position:absolute;inset:0 auto 0 0;width:3px;background:var(--accent)}
   .identity{display:flex;gap:8px;align-items:center;min-width:0}.portrait{width:36px;height:36px;flex:none;overflow:hidden;border:1px solid var(--line-media);border-radius:6px;background:var(--skel)}.portrait.party{border:2px solid var(--party)}.portrait img{display:block;width:100%;height:100%;object-fit:contain}
-  .names{min-width:0;flex:1}.name-line{display:flex;align-items:center;gap:5px;white-space:nowrap}.name-line strong{font:600 15px/18px var(--font);overflow:hidden;text-overflow:ellipsis;min-width:0}.name-line strong.hidden{font-style:italic}.remembered{text-decoration:underline dotted;text-underline-offset:2px}.remembered-icon{width:13px;height:13px;flex:none}.you{color:var(--accent-text);font:600 11px/1 var(--font)}
+  .names{min-width:0;flex:1}.name-line{display:flex;align-items:center;gap:5px;white-space:nowrap}.name-line strong{font:600 15px/18px var(--font);overflow:hidden;text-overflow:ellipsis;min-width:0}.name-line strong.hidden{font-style:italic;padding-right:.2em}.remembered{text-decoration:underline dotted;text-underline-offset:2px}.remembered-icon{width:13px;height:13px;flex:none}.you{color:var(--accent-text);font:600 11px/1 var(--font)}
   /* Pin the dotted stroke's metrics at fractional Windows display scales, retaining ellipsis and the approved
      2px underline offset / 6px clip margin without widening the name's paint into its neighbours. */
   .name-line strong.remembered{overflow:clip;overflow-clip-margin:6px;text-decoration-thickness:1px}

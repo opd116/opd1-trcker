@@ -228,9 +228,13 @@ export async function checkText(page: Page): Promise<{ clip: string[]; overlap: 
       const leading = Number.isFinite(lh) ? Math.max(0, (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent - lh) / 2) : 0;
       const boxes: Box[] = [];
       let reported = false;
-      for (const r of rects) {
+      // A slanted (italic) last glyph paints past its advance, which the range rects stop at: count that overhang
+      // (the simulator's hidden names lost the tip of their last letter). Upright glyphs overhang by antialiasing only.
+      const overhang = s.fontStyle === "normal" ? 0 : Math.max(0, m.actualBoundingBoxRight - m.width);
+      for (const [i, r] of rects.entries()) {
         const baseline = r.top + m.fontBoundingBoxAscent;
-        const ink: Box = { left: r.left, right: r.right, top: baseline - m.actualBoundingBoxAscent, bottom: baseline + m.actualBoundingBoxDescent };
+        const right = r.right + (i === rects.length - 1 ? overhang : 0);
+        const ink: Box = { left: r.left, right, top: baseline - m.actualBoundingBoxAscent, bottom: baseline + m.actualBoundingBoxDescent };
         let visible: Box = meet(ink, { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight });
         let stopX = false;
         let stopY = false;
@@ -255,8 +259,11 @@ export async function checkText(page: Page): Promise<{ clip: string[]; overlap: 
           const ok = truncates(a, as);
           // A line a clamp hides altogether is the truncation itself.
           if (ok && clamps(as) && ink.top + leading >= box.bottom - 0.5) hiddenLine = true;
-          if (!reported && !hiddenLine && !stopX && !scrollX && (ink.left < box.left - 0.5 || ink.right > box.right + 0.5) && !ok) {
-            clip.push(`"${text}" is cut sideways by ${label(a)}${as.textOverflow === "ellipsis" || clamps(as) ? " (a truncation without data-ellipsis)" : ""}`);
+          // An ellipsis box whose text fits elides nothing: a glyph cut at its edge (an italic slant) is a real cut.
+          const whole = ok && as.textOverflow === "ellipsis" && !clamps(as) && a.scrollWidth <= a.clientWidth;
+          if (!reported && !hiddenLine && !stopX && !scrollX && (ink.left < box.left - 0.5 || ink.right > box.right + 0.5) && (!ok || whole)) {
+            const why = whole ? ` (${(ink.right - box.right).toFixed(1)}px of glyph past its edge)` : as.textOverflow === "ellipsis" || clamps(as) ? " (a truncation without data-ellipsis)" : "";
+            clip.push(`"${text}" is cut sideways by ${label(a)}${why}`);
             reported = true;
           }
           // Past an ellipsis the text is elided: what an outer box could cut is only what the ellipsis box shows (the

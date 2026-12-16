@@ -1489,3 +1489,8 @@ pub(crate) mod simulation;
 /// through every stage (their own file; same harness).
 #[cfg(test)]
 mod replay;
+
+/// The live-match simulator: the whole app on the real captures, driven
+/// from the UI through an HTTP bridge (docs/simulation.md).
+#[cfg(test)]
+mod sim;

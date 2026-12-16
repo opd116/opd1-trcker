@@ -5,6 +5,8 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests",
+  // The live-match simulator needs the Rust backend: its own config (playwright.sim.config.ts, `npm run sim`).
+  testIgnore: "sim/**",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   reporter: [["list"]],

@@ -259,6 +259,12 @@ export async function checkText(page: Page): Promise<{ clip: string[]; overlap: 
             clip.push(`"${text}" is cut sideways by ${label(a)}${as.textOverflow === "ellipsis" || clamps(as) ? " (a truncation without data-ellipsis)" : ""}`);
             reported = true;
           }
+          // Past an ellipsis the text is elided: what an outer box could cut is only what the ellipsis box shows (the
+          // simulator's real client version, longer than the lobby's whole check list, was reported cut by the list).
+          if (ok && as.textOverflow === "ellipsis") {
+            ink.left = Math.max(ink.left, box.left);
+            ink.right = Math.min(ink.right, box.right);
+          }
           // A truncating box may trim what hangs below the baseline (descender tails) and, above, no more than the
           // half-leading its `line-height` takes off; the letters' bodies stay whole.
           const cutTop = ink.top < box.top - (ok ? leading + 0.5 : 0.5);

@@ -172,6 +172,21 @@ jobs:
           VISUAL_BASELINES: "1"
         run: npx playwright test
 
+      # The live-match simulator (docs/simulation.md): the user's real captured evening played through the whole app
+      # (the Rust backend built by the tests above, the release UI bundle as WebView2 on Windows), with every screen
+      # checked. Its screenshots are uploaded below on every run.
+      - name: Live-match simulator
+        working-directory: ui
+        run: npm run sim
+
+      - name: Upload simulator screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: live-match-sim
+          path: ui/test-results/sim/shots
+          if-no-files-found: ignore
+
       # What a failing spec leaves behind: Playwright's traces and diffs, and the screenshots of every scene.
       - name: Upload Playwright results
         if: failure()

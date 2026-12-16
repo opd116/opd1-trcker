@@ -78,6 +78,70 @@ instead of being the user's party), name-service answers for visible players
 matches (K/D, HS% and last-5 use fewer matches). A future capture tool
 version should save those calls too.
 
+## Live-match simulator (R224)
+
+The whole app, run on the same captures as if the user were playing that
+evening: the one-to-one stand-in for testing by real use. Nothing is a demo
+path. Only Riot itself is replaced, and only by what Riot really answered.
+
+```bash
+npm --prefix ui run sim
+```
+
+What runs (`src-tauri/src/pipeline_tests/sim.rs` + `ui/tests/sim/`):
+
+- **Backend:** the app state from the app's own `build_state` (a real SQLite
+  file, empty at start like a fresh install; the real valorant-api asset and
+  image cache, kept between runs in `target/sim-cache`; the real log ring),
+  the real poll loop's connected ticks at their own pace, a real
+  `RiotSession` at the production request rate.
+- **Riot:** a mock client that answers every local and remote call with the
+  captured stage's answer (or, for a stage-independent answer, the stage
+  nearest in time), and 404 for a call the capture tool did not save.
+- **Clock:** the app's clock (`state::now_ms`, a test-only shift) and the
+  page's run from the moment each stage was captured, so "2 d ago", the act,
+  sessions and the Agent Select timer read as they did that evening.
+- **UI:** the release bundle (`vite build`) in Chromium with WebView2's
+  Windows user agent. `isTauri()` is true: every `invoke`, `listen` and
+  `img` request takes the shipped code path and reaches the backend through
+  a small HTTP bridge instead of Tauri's IPC. Only the window (minimize,
+  close, the Glance resize) is the browser's.
+- **Driver:** `ui/tests/sim/sim.spec.ts` plays the evening: menus (lobby,
+  History, a scoreboard, Competitive), the Deathmatch, the Competitive match
+  In Game (Glance, a hidden enemy's profile, its request button), the next
+  Agent Select (a `Hidden Player` profile). Each step leaves a screenshot in
+  `ui/test-results/sim/shots/` and runs the layout checks (clipping,
+  overlap, type, fonts, Live scrolling), the hidden-name check (no Riot ID of
+  a player hidden in that stage anywhere in the page, R96) and, at the end,
+  R150 (no name-service ask for a player hidden in that stage), unanswered
+  commands, page errors, and the Riot call count of the whole evening.
+
+CI runs it in the `checks` job after Playwright and uploads the screenshots
+as the `live-match-sim` artifact on every run.
+
+Bridge routes (port `OPD1_SIM_PORT`, default 4517), for a new driver step:
+`POST /invoke {"cmd","args"}` → `{"ok"}` or `{"err"}`; `GET /events/head`,
+`GET /events?after=N` (long poll); `GET /img/<kind>/<id>`;
+`POST /stage {"stage":"3-competitive"}` → `{"capturedAtMs"}`;
+`GET /report` (stage, Riot calls, name asks and leaks, hidden names,
+unserved commands); `GET /log` (what Ctrl+Shift+L copies). The server alone:
+`cargo test -p opd1-trcker --lib sim_server -- --ignored --nocapture`.
+
+What it cannot show, because the 2026-12-03 capture does not hold it (the
+app shows exactly what it would with those answers missing):
+
+- the user's party in Agent Select / In Game (no party answer was saved), so
+  the duo partner shows an encounter badge instead of the own-party look;
+- names of visible players that only name-service knows (they show `—`);
+- match-details beyond each player's last two matches, and the Competitive
+  match's own result after it ended (so no post-match recap);
+- a menus stage between the matches (the capture goes from In Game straight
+  to the next Agent Select).
+
+A new capture with those calls (party, name-service answers, the menus after
+a match, and the finished match's details) makes the simulator cover them
+with no code change: add the bundle and a driver step.
+
 ## Isolation
 
 All tests use in-memory SQLite (`:memory:`) or temp dirs, wiremock servers,

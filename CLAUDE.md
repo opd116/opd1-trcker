@@ -35,11 +35,13 @@ The name is spelled `OPD1 TRCKER` on purpose. Never "correct" it to TRACKER.
 | R221 | 2026-12-11 | active | Native message when startup or the DB open fails; off-screen profile of a once-hidden player shows the known name plainly between matches; Live/Glance `Hidden Player` + tip `Hidden name` |
 | R222 | 2026-12-15 | active | Profile from Live: last 5, K/D/HS% hidden under a lock with `Show last 20 matches stats` (current act's 20); reset on match end or dodge; party last 5; own page act-20 without sync; Avg ACS removed |
 | R223 | 2026-12-15 | active | Review suggestions 2, 3, 4, 7, 8 cancelled for good |
+| R224 | 2026-12-15 | active | Live-match simulator: the whole app on the real captures (real backend + release UI as WebView2, clocks at capture time), `npm --prefix ui run sim`, in CI with screenshots |
 
 
 ## Working with the user
 
 - The user doesn't code. Talk to them in Arabic (Gulf dialect is fine), short and plain, no jargon walls. Use a diagram when a picture explains better.
+- Before asking the user to test a change in a real match, run the live-match simulator (`npm --prefix ui run sim`, R224, `docs/simulation.md`) and look at its screenshots; it replays the user's real captured evening through the whole app.
 - The user tests on their Windows PC with VALORANT. Claude works on a Linux VPS with no game client. Anything touching the real Riot client is verified by the user. Ask for their result or the in-app "copy log" output (Ctrl+Shift+L). Ctrl+Shift+D writes the redacted raw answers to a folder, now with `log.txt` and the error bodies (`<endpoint>.error.json`) of failed calls (R158).
 - Use available tools and skills when helpful; no specific plugin or skill is required to open or maintain this project.
 - Update `docs/handoff.md` directly before context gets long and at session end. Record the commit, work done, verification, known failures and next task. Keep `docs/requirements-raw.md` updated with new user decisions.

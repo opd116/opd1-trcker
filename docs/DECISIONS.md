@@ -1622,6 +1622,13 @@ Every ruling made while building OPD1 TRCKER, in number order (R1 to R176). Each
 - **Why:** the user wants a mechanism to rely on from now on instead of testing by real use, a faithful one-to-one simulation (2026-12-15).
 - **Status:** active.
 
+### R225 - Act Net RR is how far the rank moved (2026-12-17)
+
+- **What:** the Competitive rank card's Net RR is RR after the act's newest competitive update less RR before its oldest (`mystats::act_net_rr`, absolute RR as the chart's), the oldest match's own reported change standing in for the RR before it. Placements only: the reported changes summed, as before. Session and table Net RR, average win/loss and the last-7-days insight still use Riot's per-match changes.
+- **Why:** Riot's `RankedRatingEarned` reports the whole loss at a tier's floor (Ascendant 2, 10 RR, -19 reported, 10 lost) and the promotion resets RR, so the sum drifted from the rank. The simulator showed -21 RR on the user's captured act, whose rank went from Ascendant 1 74 RR to Ascendant 1 80 RR (+6).
+- **Who:** Claude's call, an ordinary fix under the user's standing wish (2026-12-16).
+- **Status:** active.
+
 ## User decisions index
 
 Each row is a dated block of `docs/requirements-raw.md`, in file order. That file is the source of truth for the user's wishes; never reword it, only append supersession markers.

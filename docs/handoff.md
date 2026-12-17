@@ -1,4 +1,14 @@
-# Current handoff — 2026-12-16
+# Current handoff — 2026-12-17
+
+## Merge pass and Net RR fix (R225) - 2026-12-17
+
+- **User request (via the coordinator):** merge any finished PR and keep improving; PRs still waiting on the user's Windows test stay open.
+- **Merge pass:** the only open PR is #28 (italic hidden names lose their last letter's tip); it waits on the user's Windows test, so it was left open.
+- **Found by the simulator (run on main a62d52d):** the Competitive page showed Net RR -21 for the captured act, whose rank went from Ascendant 1 74 RR to Ascendant 1 80 RR. Riot's per-match change overstates a loss at a tier's floor, so summing it drifts.
+- **Done (branch `claude/project-thread-hb1ks6`):** `crates/core/src/mystats.rs` `act_net_rr` (R225); the Net RR tooltip says it is how far the rank moved; the simulator asserts `+6`. Tests: new `net_rr_is_how_far_the_rank_moved` (the captured act's 20 updates; fails before the fix); fixtures whose RR after did not follow their change were made consistent (`last_7_days_crosses_the_act_start`, store's `rr_row_after`); `rank_card_counts_averages_and_recent_changes` now expects 191 (its rank moved from 12 / 10 to 14 / 1).
+- **Verification (local, Linux):** cargo fmt / clippy `-D warnings` / test workspace green; svelte-check 0/0; Vitest 725; UI build; `npm --prefix ui run sim` green.
+- **PR 28 (italic last letter), 2026-12-17:** the user does not want to test it in a game himself (the simulator exists for that). It needed no Windows: the simulator renders the release UI in Chromium, the engine WebView2 runs, and its `checkText` catches the cut slant. Main merged into its branch (handoff kept both sides), simulator and checks green, merged under R226 (no new information, no change to the approved look: the Compact references pass unchanged).
+
 
 ## Read first
 

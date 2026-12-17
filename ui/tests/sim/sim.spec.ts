@@ -111,6 +111,9 @@ test("a real evening, played back through the whole app", async ({ page }) => {
 
   await nav.getByRole("button", { name: /^Records/ }).click();
   await nav.getByRole("button", { name: "Competitive", exact: true }).click();
+  // Net RR is how far the rank moved (Ascendant 1 74 RR before the act's first match, 80 RR now), not the sum of
+  // Riot's per-match changes (-21: losses at a tier's floor report more than they take).
+  await expect(page.locator("section.card .cell", { hasText: "Net RR" }).locator(".val")).toHaveText("+6");
   await shot("competitive");
   await nav.getByRole("button", { name: "Live", exact: true }).click();
 

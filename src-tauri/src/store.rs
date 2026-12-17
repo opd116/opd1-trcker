@@ -1094,12 +1094,24 @@ mod tests {
     }
 
     fn rr_row(id: &str, season: &str, start_ms: i64, earned: i64) -> CompUpdateRow {
+        rr_row_after(id, season, start_ms, 42, earned)
+    }
+
+    /// As [`rr_row`], with the RR after the match: rows whose RR follows
+    /// on (the act's net RR is how far the rank moved).
+    fn rr_row_after(
+        id: &str,
+        season: &str,
+        start_ms: i64,
+        rr_after: i64,
+        earned: i64,
+    ) -> CompUpdateRow {
         CompUpdateRow {
             match_id: id.into(),
             season_id: season.into(),
             tier_after: 15,
             tier_before: Some(15),
-            rr_after: 42,
+            rr_after,
             rr_earned: earned,
             map_id: Some(ASCENT.into()),
             start_ms,
@@ -1139,8 +1151,8 @@ mod tests {
             "me",
             &[
                 rr_row("prev", "act-prev", 99 * day, 30),
-                rr_row("cur-1", "act-cur", 101 * day, 21),
-                rr_row("cur-2", "act-cur", 102 * day, -17),
+                rr_row_after("cur-1", "act-cur", 101 * day, 59, 21),
+                rr_row_after("cur-2", "act-cur", 102 * day, 42, -17),
             ],
         )
         .unwrap();
@@ -1292,7 +1304,7 @@ mod tests {
         r.upsert_comp_updates(
             "me",
             &[
-                rr_row("eve", "act-cur", 100 * day - 2 * hour, 10),
+                rr_row_after("eve", "act-cur", 100 * day - 2 * hour, 59, 10),
                 rr_row("late-prev", "act-prev", 100 * day + 3 * hour, 28),
                 rr_row("cur", "act-cur", 102 * day, -17),
             ],
@@ -1324,9 +1336,9 @@ mod tests {
         r.upsert_comp_updates(
             "me",
             &[
-                rr_row("c1", "act-cur", 100 * day + hour, 10),
-                rr_row("c2", "act-cur", 100 * day + 2 * hour, 10),
-                rr_row("c3", "act-cur", 101 * day, 10),
+                rr_row_after("c1", "act-cur", 100 * day + hour, 22, 10),
+                rr_row_after("c2", "act-cur", 100 * day + 2 * hour, 32, 10),
+                rr_row_after("c3", "act-cur", 101 * day, 42, 10),
                 rr_row("p1", "act-prev", 99 * day, -20),
                 rr_row("p2", "act-prev", 97 * day, -20),
                 rr_row("p3", "act-prev", 96 * day, -20),

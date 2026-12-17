@@ -332,6 +332,26 @@ fn ranked_tier(tier: i64) -> Option<u8> {
     u8::try_from(tier).ok().filter(|&t| t >= FIRST_RANKED_TIER)
 }
 
+/// The act's net RR as the rank really moved: RR after the newest update
+/// less RR before the oldest. Riot's per-match `RankedRatingEarned` can't
+/// simply be summed: a loss at a tier's floor (Ascendant 2, 10 RR, -19)
+/// reports the whole -19 while only 10 RR is lost, and a promotion resets
+/// to the new tier's start. RR before the oldest ranked update isn't
+/// stored, so its own reported change stands in for that one match. With
+/// no ranked update (placements only) the reported changes are summed.
+/// `updates` is oldest first.
+fn act_net_rr(updates: &[&CompUpdateRow]) -> Option<i32> {
+    let mut ranked = updates.iter().filter_map(|u| {
+        let tier = ranked_tier(u.tier_after)?;
+        Some((absolute_rr(tier, u.rr_after), u.rr_earned))
+    });
+    let Some((first_abs, first_earned)) = ranked.next() else {
+        return (!updates.is_empty()).then(|| updates.iter().map(|u| u.rr_earned as i32).sum());
+    };
+    let last_abs = ranked.next_back().map_or(first_abs, |(abs, _)| abs);
+    Some((last_abs - first_abs + first_earned) as i32)
+}
+
 /// See [`RrPoint`]: one line across every rank.
 fn absolute_rr(tier: u8, rr: i64) -> i64 {
     i64::from(tier.min(IMMORTAL_1)) * 100 + rr
@@ -435,7 +455,7 @@ fn rank_summary(
         wins: any_match.then(|| count(MatchResultKind::Win)),
         losses: any_match.then(|| count(MatchResultKind::Loss)),
         rr_to_next: current.and_then(|c| rr_to_next(c.tier, c.rr?)),
-        net_rr: (!updates.is_empty()).then(|| updates.iter().map(|u| u.rr_earned as i32).sum()),
+        net_rr: act_net_rr(updates),
         avg_win: mean(&rr_of(played, MatchResultKind::Win)),
         avg_loss: mean(&rr_of(played, MatchResultKind::Loss)),
         // Placements (unranked -> ranked) aren't a rank change.

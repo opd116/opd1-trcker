@@ -657,7 +657,8 @@ pub struct RankSummary {
     /// `None` from Immortal up (RR accumulates, no fixed next step) and
     /// when unranked.
     pub rr_to_next: Option<u16>,
-    /// Sum of the act's stored RR changes.
+    /// How far the act's rank really moved: RR after the newest update less
+    /// RR before the oldest (`mystats::act_net_rr`).
     pub net_rr: Option<i32>,
     /// Mean RR change over ranked wins / losses with a known RR change —
     /// placement games (0 RR) and draws left out (`avgLoss` is negative).

@@ -7,12 +7,19 @@
 - **Found by the simulator (run on main a62d52d):** the Competitive page showed Net RR -21 for the captured act, whose rank went from Ascendant 1 74 RR to Ascendant 1 80 RR. Riot's per-match change overstates a loss at a tier's floor, so summing it drifts.
 - **Done (branch `claude/project-thread-hb1ks6`):** `crates/core/src/mystats.rs` `act_net_rr` (R225); the Net RR tooltip says it is how far the rank moved; the simulator asserts `+6`. Tests: new `net_rr_is_how_far_the_rank_moved` (the captured act's 20 updates; fails before the fix); fixtures whose RR after did not follow their change were made consistent (`last_7_days_crosses_the_act_start`, store's `rr_row_after`); `rank_card_counts_averages_and_recent_changes` now expects 191 (its rank moved from 12 / 10 to 14 / 1).
 - **Verification (local, Linux):** cargo fmt / clippy `-D warnings` / test workspace green; svelte-check 0/0; Vitest 725; UI build; `npm --prefix ui run sim` green.
-- **Next:** the user's Windows test of PR 28 and of this change (Competitive page Net RR).
+- **PR 28 (italic last letter), 2026-12-17:** the user does not want to test it in a game himself (the simulator exists for that). It needed no Windows: the simulator renders the release UI in Chromium, the engine WebView2 runs, and its `checkText` catches the cut slant. Main merged into its branch (handoff kept both sides), simulator and checks green, merged under R226 (no new information, no change to the approved look: the Compact references pass unchanged).
 
 
 ## Read first
 
 Read `AGENTS.md`, `CLAUDE.md`, then the relevant user requirements and decisions. No agent plugin, external design folder or special handoff command is required.
+
+## First simulator pass - 2026-12-16
+
+- **User request:** after PR 27, test the tracker with the simulator and fix what it finds; ordinary fixes just done and reported, anything radical described first (fhd, 2026-12-16, via the coordinator).
+- **Found and fixed (branch `claude/project-thread-ny6e80`):** hidden names in italic lost the tip of their last letter (Live rows, Glance, profile header, Top teammates, waiting view): the ellipsis box clipped the slant. `padding-right: 0.2em` on those, as History and the recap already had. `ui/tests/checks.ts` `checkText` now counts an italic last glyph's overhang and reports a cut by an ellipsis box whose text fits (upright glyphs unchanged).
+- **Looked at, not app bugs (capture gaps):** visible players' names `—` (no name-service answer captured), the duo partner shown with ⟲5 and no own-party mark (no party answer), Competitive's 5 act matches vs 20 chart points (only recent match-details captured).
+- **Verification:** `npm --prefix ui run sim` green; Playwright 375 passed / 37 skipped; vitest 725; `npm run check` 0/0.
 
 ## Live-match simulator (R224) - 2026-12-15
 

@@ -27,6 +27,7 @@ function row(r: HistoryRaw, i: number): HistoryRow {
     hsPct: hs === null ? null : hs / 100,
     rrEarned: comp ? rr : null,
     tierAfter: comp ? tier : null,
+    absoluteRr: null,
   };
 }
 

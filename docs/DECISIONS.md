@@ -1624,7 +1624,7 @@ Every ruling made while building OPD1 TRCKER, in number order (R1 to R176). Each
 
 ### R225 - Act Net RR is how far the rank moved (2026-12-17)
 
-- **What:** the Competitive rank card's Net RR is RR after the act's newest competitive update less RR before its oldest (`mystats::act_net_rr`, absolute RR as the chart's), the oldest match's own reported change standing in for the RR before it. Placements only: the reported changes summed, as before. Session and table Net RR, average win/loss and the last-7-days insight still use Riot's per-match changes.
+- **What:** the Competitive rank card's Net RR is RR after the act's newest competitive update less RR before its oldest (`mystats::net_rr`, absolute RR as the chart's), the oldest match's own reported change standing in for the RR before it. Placements only: the reported changes summed, as before. The same rule gives the Competitive page's session Net RR and History's per-day RR pill (2026-12-17: the captured Tuesday showed ▼10 RR for a day that moved the rank +3; `HistoryRow.absoluteRr` carries the rank after each match). The Maps/Agents tables' Net RR, average win/loss, the per-match RR and the last-7-days insight still use Riot's per-match changes.
 - **Why:** Riot's `RankedRatingEarned` reports the whole loss at a tier's floor (Ascendant 2, 10 RR, -19 reported, 10 lost) and the promotion resets RR, so the sum drifted from the rank. The simulator showed -21 RR on the user's captured act, whose rank went from Ascendant 1 74 RR to Ascendant 1 80 RR (+6).
 - **Who:** Claude's call, an ordinary fix under the user's standing wish (2026-12-16).
 - **Status:** active.

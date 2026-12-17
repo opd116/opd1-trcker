@@ -114,8 +114,20 @@ export interface DayGroup {
   losses: number;
   /** Oldest → newest, left to right (the design reverses the newest-first rows). */
   strip: Result[];
-  /** Sum of the day's competitive RR changes; null when none of its competitive rows has one (the pill is left out). */
+  /** How far the day moved the rank (R225): RR after its newest competitive match less RR before its oldest, that
+   * oldest match's own change standing in for the RR before it. Rows with no rank on the line: the sum of their RR
+   * changes. Null when none of its competitive rows has one (the pill is left out). */
   rr: number | null;
+}
+
+/** Net RR as the rank moved over newest-first rows (R225): Riot's per-match change over-counts a loss at a tier's
+ * floor and the promotion reset, so it isn't summed. Null when no competitive row has a rank on the line. */
+function dayNet(rows: readonly HistoryRow[]): number | null {
+  const ranked = rows.filter((r) => isComp(r) && r.absoluteRr !== null);
+  if (ranked.length === 0) return null;
+  const newest = ranked[0]!;
+  const oldest = ranked[ranked.length - 1]!;
+  return newest.absoluteRr! - oldest.absoluteRr! + (oldest.rrEarned ?? 0);
 }
 
 /** Newest-first rows into day groups (by when each ended) (Today / Yesterday / `Thursday, Oct 18`), in order. */
@@ -133,7 +145,10 @@ export function groupDays(rows: readonly HistoryRow[], nowMs: number): DayGroup[
     else if (r.result === "loss") g.losses++;
     if (isComp(r) && typeof r.rrEarned === "number") g.rr = (g.rr ?? 0) + r.rrEarned;
   }
-  for (const g of out) g.strip = g.rows.map((r) => r.result).reverse();
+  for (const g of out) {
+    g.strip = g.rows.map((r) => r.result).reverse();
+    g.rr = dayNet(g.rows) ?? g.rr;
+  }
   return out;
 }
 

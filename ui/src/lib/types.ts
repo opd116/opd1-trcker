@@ -473,6 +473,8 @@ export interface HistoryRow {
   hsPct: number | null;
   rrEarned: number | null;
   tierAfter: number | null;
+  /** The rank after this match on the RR chart's one line across every tier; competitive with an RR row only (R225). */
+  absoluteRr: number | null;
 }
 
 /** `invoke("match_history", { queue, offset, limit })`. */

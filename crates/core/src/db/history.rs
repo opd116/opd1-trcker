@@ -14,8 +14,8 @@ use rusqlite::{params, Result};
 
 use super::repo::Repo;
 use crate::model::{display_tier, match_result};
-use crate::stats;
 use crate::wire::{HistoryPage, HistoryQueue, HistoryRow};
+use crate::{mystats, stats};
 
 /// A page never holds more rows than this, whatever the caller asks.
 pub const HISTORY_MAX_LIMIT: u32 = 200;
@@ -51,7 +51,7 @@ SELECT mine.match_id, mine.map_id, mine.queue_id, mine.start_ms, mine.game_lengt
        MAX(CASE WHEN t.team_id = mine.team_id THEN t.rounds_won END),
        CASE WHEN COUNT(CASE WHEN t.team_id != mine.team_id THEN 1 END) = 1
             THEN MAX(CASE WHEN t.team_id != mine.team_id THEN t.rounds_won END) END,
-       cu.rr_earned, cu.tier_after
+       cu.rr_earned, cu.tier_after, cu.rr_after
 FROM mine
 LEFT JOIN match_teams t ON t.match_id = mine.match_id
 LEFT JOIN comp_updates cu ON cu.puuid = mine.puuid AND cu.match_id = mine.match_id
@@ -104,6 +104,9 @@ fn history_row(r: &rusqlite::Row, map_uuid: &dyn Fn(&str) -> Option<String>) -> 
             .get::<_, Option<i64>>(18)?
             .and_then(|v| i32::try_from(v).ok()),
         tier_after: display_tier(r.get(19)?),
+        absolute_rr: display_tier(r.get(19)?)
+            .zip(r.get::<_, Option<i64>>(20)?)
+            .and_then(|(tier, rr)| i32::try_from(mystats::absolute_rr(tier, rr)).ok()),
     })
 }
 

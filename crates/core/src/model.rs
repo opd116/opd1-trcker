@@ -658,7 +658,7 @@ pub struct RankSummary {
     /// when unranked.
     pub rr_to_next: Option<u16>,
     /// How far the act's rank really moved: RR after the newest update less
-    /// RR before the oldest (`mystats::act_net_rr`).
+    /// RR before the oldest (`mystats::net_rr`, R225).
     pub net_rr: Option<i32>,
     /// Mean RR change over ranked wins / losses with a known RR change —
     /// placement games (0 RR) and draws left out (`avgLoss` is negative).

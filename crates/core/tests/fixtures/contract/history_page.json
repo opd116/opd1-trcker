@@ -4,6 +4,7 @@
     "competitiveTotal": 2,
     "rows": [
       {
+        "absoluteRr": null,
         "acs": 200.0,
         "agentId": "add6443a-41bd-e414-f6ad-e58d267f4e95",
         "assists": 4,
@@ -23,6 +24,7 @@
         "tierAfter": null
       },
       {
+        "absoluteRr": 1609,
         "acs": 200.0,
         "agentId": "add6443a-41bd-e414-f6ad-e58d267f4e95",
         "assists": 4,
@@ -49,6 +51,7 @@
     "competitiveTotal": 2,
     "rows": [
       {
+        "absoluteRr": null,
         "acs": null,
         "agentId": "add6443a-41bd-e414-f6ad-e58d267f4e95",
         "assists": null,
@@ -68,6 +71,7 @@
         "tierAfter": null
       },
       {
+        "absoluteRr": null,
         "acs": 200.0,
         "agentId": "add6443a-41bd-e414-f6ad-e58d267f4e95",
         "assists": 4,
@@ -87,6 +91,7 @@
         "tierAfter": null
       },
       {
+        "absoluteRr": 1609,
         "acs": 200.0,
         "agentId": "add6443a-41bd-e414-f6ad-e58d267f4e95",
         "assists": 4,

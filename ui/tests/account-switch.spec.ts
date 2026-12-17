@@ -81,6 +81,7 @@ const historyRow = (matchId: string, startMs: number): HistoryRow => ({
   rrEarned: 18,
   tierAfter: 21,
   absoluteRr: null,
+  seasonId: null,
 });
 
 const historyPage = (matchId: string, startMs: number): HistoryPage => {

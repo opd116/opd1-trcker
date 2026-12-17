@@ -330,6 +330,7 @@ export const shapes = {
     rrEarned: numOrNull,
     tierAfter: numOrNull,
     absoluteRr: numOrNull,
+    seasonId: strOrNull,
   } satisfies ShapeOf<HistoryRow>,
 
   HistoryPage: {

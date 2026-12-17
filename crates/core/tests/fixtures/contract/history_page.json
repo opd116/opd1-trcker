@@ -20,6 +20,7 @@
         "roundsLost": 12,
         "roundsWon": 12,
         "rrEarned": null,
+        "seasonId": null,
         "startMs": 1758977200000,
         "tierAfter": null
       },
@@ -40,6 +41,7 @@
         "roundsLost": 11,
         "roundsWon": 13,
         "rrEarned": 22,
+        "seasonId": "act-current",
         "startMs": 1758973600000,
         "tierAfter": 16
       }
@@ -67,6 +69,7 @@
         "roundsLost": 13,
         "roundsWon": 11,
         "rrEarned": null,
+        "seasonId": null,
         "startMs": 1758980800000,
         "tierAfter": null
       },
@@ -87,6 +90,7 @@
         "roundsLost": 12,
         "roundsWon": 12,
         "rrEarned": null,
+        "seasonId": null,
         "startMs": 1758977200000,
         "tierAfter": null
       },
@@ -107,6 +111,7 @@
         "roundsLost": 11,
         "roundsWon": 13,
         "rrEarned": 22,
+        "seasonId": "act-current",
         "startMs": 1758973600000,
         "tierAfter": 16
       }

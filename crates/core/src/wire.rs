@@ -206,6 +206,9 @@ pub struct HistoryRow {
     /// chart's scale, `mystats::absolute_rr`); competitive with an RR row
     /// only. A day's net RR is how far it moved (R225).
     pub absolute_rr: Option<i32>,
+    /// The act of the match's RR row: a day across an act change can't
+    /// measure the rank's move across the reset (its RR is then summed).
+    pub season_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

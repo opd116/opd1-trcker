@@ -1738,7 +1738,8 @@ fn v2_wire_keys_are_the_ones_types_ts_spells() {
             "hsPct",
             "rrEarned",
             "tierAfter",
-            "absoluteRr"
+            "absoluteRr",
+            "seasonId"
         ])
     );
     let saved = saved_players_value();

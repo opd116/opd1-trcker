@@ -475,6 +475,8 @@ export interface HistoryRow {
   tierAfter: number | null;
   /** The rank after this match on the RR chart's one line across every tier; competitive with an RR row only (R225). */
   absoluteRr: number | null;
+  /** The act of the match's RR row; a day across an act change sums its RR changes instead. */
+  seasonId: string | null;
 }
 
 /** `invoke("match_history", { queue, offset, limit })`. */

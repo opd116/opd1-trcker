@@ -125,6 +125,8 @@ export interface DayGroup {
 function dayNet(rows: readonly HistoryRow[]): number | null {
   const ranked = rows.filter((r) => isComp(r) && r.absoluteRr !== null);
   if (ranked.length === 0) return null;
+  // Across an act change the rank is reset: there the day's changes are summed (by the caller).
+  if (ranked.some((r) => r.seasonId !== ranked[0]!.seasonId)) return null;
   const newest = ranked[0]!;
   const oldest = ranked[ranked.length - 1]!;
   return newest.absoluteRr! - oldest.absoluteRr! + (oldest.rrEarned ?? 0);

@@ -28,6 +28,7 @@ function row(r: HistoryRaw, i: number): HistoryRow {
     rrEarned: comp ? rr : null,
     tierAfter: comp ? tier : null,
     absoluteRr: null,
+    seasonId: null,
   };
 }
 

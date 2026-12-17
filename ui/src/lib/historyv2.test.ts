@@ -47,6 +47,7 @@ function row(over: Partial<HistoryRow> = {}): HistoryRow {
     rrEarned: 18,
     tierAfter: 21,
     absoluteRr: null,
+    seasonId: null,
     ...over,
   };
 }
@@ -119,12 +120,18 @@ describe("history rows", () => {
     // The user's captured Tuesday: Ascendant 1 77 → +16 → +16 (Ascendant 2, 10) → -22 (held at 0) → -20 (Ascendant 1, 80).
     // Riot's changes sum to -10; the rank went from 77 to 80 RR: +3.
     const rows = [
-      row({ matchId: "a", startMs: ago(60), result: "loss", rrEarned: -20, absoluteRr: 2180 }),
-      row({ matchId: "b", startMs: ago(100), result: "loss", rrEarned: -22, absoluteRr: 2200 }),
-      row({ matchId: "c", startMs: ago(140), result: "win", rrEarned: 16, absoluteRr: 2210 }),
-      row({ matchId: "d", startMs: ago(180), result: "win", rrEarned: 16, absoluteRr: 2193 }),
+      row({ matchId: "a", startMs: ago(60), result: "loss", rrEarned: -20, absoluteRr: 2180, seasonId: "s" }),
+      row({ matchId: "b", startMs: ago(100), result: "loss", rrEarned: -22, absoluteRr: 2200, seasonId: "s" }),
+      row({ matchId: "c", startMs: ago(140), result: "win", rrEarned: 16, absoluteRr: 2210, seasonId: "s" }),
+      row({ matchId: "d", startMs: ago(180), result: "win", rrEarned: 16, absoluteRr: 2193, seasonId: "s" }),
     ];
     expect(groupDays(rows, NOW)[0]!.rr).toBe(3);
+    // A day across an act change (placements reset the rank): Riot's changes summed.
+    const reset = [
+      row({ matchId: "n", startMs: ago(60), result: "win", rrEarned: 20, absoluteRr: 1450, seasonId: "new" }),
+      row({ matchId: "o", startMs: ago(100), result: "loss", rrEarned: -15, absoluteRr: 2180, seasonId: "old" }),
+    ];
+    expect(groupDays(reset, NOW)[0]!.rr).toBe(5);
   });
 
   it("cells", () => {

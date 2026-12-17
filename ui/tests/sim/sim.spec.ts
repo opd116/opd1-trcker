@@ -103,6 +103,9 @@ test("a real evening, played back through the whole app", async ({ page }) => {
   await nav.getByRole("button", { name: /^Records/ }).click();
   await nav.getByRole("button", { name: "History", exact: true }).click();
   await expect(page.locator("main .row[data-row]").first()).toBeVisible();
+  // A day's RR is how far the rank moved (R225): the captured Tuesday went from Ascendant 1 77 RR to 80 RR (+3), while
+  // Riot's per-match changes sum to -10 (a -22 loss held at Ascendant 2's 0 RR).
+  await expect(page.locator(".day", { hasText: "Tuesday, Dec 1" }).locator(".rrpill")).toHaveText("▲3 RR");
   await shot("history");
   await page.locator("main .row[data-row]").first().click();
   await expect(back(page)).toBeVisible();

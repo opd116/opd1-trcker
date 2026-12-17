@@ -474,6 +474,38 @@ fn session_uses_6h_gap() {
     assert_eq!(session.net_rr, Some(20 - 15));
 }
 
+/// R225: the session's net RR is how far its RR rows moved the rank (the
+/// user's captured Tuesday: 77 -> +16 -> +16 promoted to Ascendant 2 10 ->
+/// -22 held at 0 -> -20 back to Ascendant 1 80: Riot's changes sum to -10,
+/// the rank moved +3).
+#[test]
+fn session_net_rr_is_how_far_the_rank_moved() {
+    let t0 = ACT_START + 10 * DAY;
+    let steps = [
+        (21, 21, 93, 16),
+        (21, 22, 10, 16),
+        (22, 22, 0, -22),
+        (22, 21, 80, -20),
+    ];
+    let mut matches = Vec::new();
+    let mut updates = Vec::new();
+    for (i, &(before, after, rr, earned)) in steps.iter().enumerate() {
+        let id = format!("m{i}");
+        let start = t0 + i as i64 * HOUR;
+        let mut m = row(&id, start, if earned > 0 { R::W } else { R::L });
+        m.rr_earned = Some(earned);
+        matches.push(m);
+        updates.push(update(&id, ACT, start, (before, after), rr, earned));
+    }
+    let a = act();
+    let n = names();
+    let s = build(MyStatsInput {
+        now_ms: t0 + 5 * HOUR,
+        ..input(&a, &matches, &updates, &n)
+    });
+    assert_eq!(s.session.expect("a session").net_rr, Some(3));
+}
+
 /// Each chip carries what its tooltip and its click need: the match id,
 /// the map (valorant-api uuid), the RR change and the start, oldest first
 /// whatever order the rows came in; a draw is a `D` chip with its 0 RR.

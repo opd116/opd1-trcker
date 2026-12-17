@@ -329,6 +329,8 @@ export const shapes = {
     hsPct: { kinds: ["number", "null"], fraction: true },
     rrEarned: numOrNull,
     tierAfter: numOrNull,
+    absoluteRr: numOrNull,
+    seasonId: strOrNull,
   } satisfies ShapeOf<HistoryRow>,
 
   HistoryPage: {

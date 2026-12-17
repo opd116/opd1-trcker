@@ -24,6 +24,8 @@ const page = (matchId: string): HistoryPage => ({
       hsPct: null,
       rrEarned: 10,
       tierAfter: 21,
+      absoluteRr: null,
+      seasonId: null,
     },
   ],
   total: 1,

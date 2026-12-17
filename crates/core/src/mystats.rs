@@ -16,7 +16,7 @@
 //!   the live card's fallback chain (R167): the newest current-act RR row, then
 //!   a stored current-act match's tier with no RR.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::db::repo::{CompMatchRow, CompUpdateRow, StoredTier};
 use crate::model::{
@@ -179,7 +179,7 @@ pub fn build(input: MyStatsInput) -> MyStats {
                 })
             })
             .collect(),
-        session: current_session(&played, now_ms),
+        session: current_session(&played, comp_updates, now_ms),
         last5: played
             .iter()
             .rev()
@@ -332,7 +332,7 @@ fn ranked_tier(tier: i64) -> Option<u8> {
     u8::try_from(tier).ok().filter(|&t| t >= FIRST_RANKED_TIER)
 }
 
-/// The act's net RR as the rank really moved: RR after the newest update
+/// Net RR as the rank really moved (R225): RR after the newest update
 /// less RR before the oldest. Riot's per-match `RankedRatingEarned` can't
 /// simply be summed: a loss at a tier's floor (Ascendant 2, 10 RR, -19)
 /// reports the whole -19 while only 10 RR is lost, and a promotion resets
@@ -340,7 +340,7 @@ fn ranked_tier(tier: i64) -> Option<u8> {
 /// stored, so its own reported change stands in for that one match. With
 /// no ranked update (placements only) the reported changes are summed.
 /// `updates` is oldest first.
-fn act_net_rr(updates: &[&CompUpdateRow]) -> Option<i32> {
+pub fn net_rr(updates: &[&CompUpdateRow]) -> Option<i32> {
     let mut ranked = updates.iter().filter_map(|u| {
         let tier = ranked_tier(u.tier_after)?;
         Some((absolute_rr(tier, u.rr_after), u.rr_earned))
@@ -353,7 +353,7 @@ fn act_net_rr(updates: &[&CompUpdateRow]) -> Option<i32> {
 }
 
 /// See [`RrPoint`]: one line across every rank.
-fn absolute_rr(tier: u8, rr: i64) -> i64 {
+pub fn absolute_rr(tier: u8, rr: i64) -> i64 {
     i64::from(tier.min(IMMORTAL_1)) * 100 + rr
 }
 
@@ -455,7 +455,7 @@ fn rank_summary(
         wins: any_match.then(|| count(MatchResultKind::Win)),
         losses: any_match.then(|| count(MatchResultKind::Loss)),
         rr_to_next: current.and_then(|c| rr_to_next(c.tier, c.rr?)),
-        net_rr: act_net_rr(updates),
+        net_rr: net_rr(updates),
         avg_win: mean(&rr_of(played, MatchResultKind::Win)),
         avg_loss: mean(&rr_of(played, MatchResultKind::Loss)),
         // Placements (unranked -> ranked) aren't a rank change.
@@ -481,8 +481,14 @@ fn rank_summary(
 /// unless that match started more than 6h before `now_ms` — then the next
 /// match will start a new session, and there's none now (`None`). Gaps
 /// are measured start to start, as between matches. `played` is oldest
-/// first.
-fn current_session(played: &[Played], now_ms: i64) -> Option<SessionSummary> {
+/// first. Its net RR is how far the rank moved over the session's RR rows
+/// ([`net_rr`], R225), or the sum of the stored changes when none of its
+/// matches has one.
+fn current_session(
+    played: &[Played],
+    comp_updates: &[CompUpdateRow],
+    now_ms: i64,
+) -> Option<SessionSummary> {
     let newest = played.last()?.row.start_ms;
     if now_ms - newest > DEFAULT_SESSION_GAP_MS {
         return None;
@@ -493,8 +499,14 @@ fn current_session(played: &[Played], now_ms: i64) -> Option<SessionSummary> {
     for p in games {
         tally.add(p);
     }
+    let ids: HashSet<&str> = games.iter().map(|p| p.row.match_id.as_str()).collect();
+    let mut rows: Vec<&CompUpdateRow> = comp_updates
+        .iter()
+        .filter(|u| ids.contains(u.match_id.as_str()))
+        .collect();
+    rows.sort_by_key(|u| u.start_ms);
     Some(SessionSummary {
-        net_rr: tally.rr,
+        net_rr: net_rr(&rows).or(tally.rr),
         wins: tally.wins,
         losses: tally.losses,
         started_ms: games[0].row.start_ms,

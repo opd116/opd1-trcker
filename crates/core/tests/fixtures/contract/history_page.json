@@ -4,6 +4,7 @@
     "competitiveTotal": 2,
     "rows": [
       {
+        "absoluteRr": null,
         "acs": 200.0,
         "agentId": "add6443a-41bd-e414-f6ad-e58d267f4e95",
         "assists": 4,
@@ -19,10 +20,12 @@
         "roundsLost": 12,
         "roundsWon": 12,
         "rrEarned": null,
+        "seasonId": null,
         "startMs": 1758977200000,
         "tierAfter": null
       },
       {
+        "absoluteRr": 1609,
         "acs": 200.0,
         "agentId": "add6443a-41bd-e414-f6ad-e58d267f4e95",
         "assists": 4,
@@ -38,6 +41,7 @@
         "roundsLost": 11,
         "roundsWon": 13,
         "rrEarned": 22,
+        "seasonId": "act-current",
         "startMs": 1758973600000,
         "tierAfter": 16
       }
@@ -49,6 +53,7 @@
     "competitiveTotal": 2,
     "rows": [
       {
+        "absoluteRr": null,
         "acs": null,
         "agentId": "add6443a-41bd-e414-f6ad-e58d267f4e95",
         "assists": null,
@@ -64,10 +69,12 @@
         "roundsLost": 13,
         "roundsWon": 11,
         "rrEarned": null,
+        "seasonId": null,
         "startMs": 1758980800000,
         "tierAfter": null
       },
       {
+        "absoluteRr": null,
         "acs": 200.0,
         "agentId": "add6443a-41bd-e414-f6ad-e58d267f4e95",
         "assists": 4,
@@ -83,10 +90,12 @@
         "roundsLost": 12,
         "roundsWon": 12,
         "rrEarned": null,
+        "seasonId": null,
         "startMs": 1758977200000,
         "tierAfter": null
       },
       {
+        "absoluteRr": 1609,
         "acs": 200.0,
         "agentId": "add6443a-41bd-e414-f6ad-e58d267f4e95",
         "assists": 4,
@@ -102,6 +111,7 @@
         "roundsLost": 11,
         "roundsWon": 13,
         "rrEarned": 22,
+        "seasonId": "act-current",
         "startMs": 1758973600000,
         "tierAfter": 16
       }

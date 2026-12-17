@@ -659,6 +659,8 @@
   .name.hidden {
     color: var(--text-muted);
     font-style: italic;
+    /* Room for the slant of the last letter, which the clipping box would cut. */
+    padding-right: 0.2em;
   }
 
   /* The dotted underline hangs below the clipped box: widen the paint clip (as the live roster rows do). */

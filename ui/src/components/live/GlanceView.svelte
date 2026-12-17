@@ -171,7 +171,7 @@
   .detail-name{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
   .identity{display:flex;align-items:baseline;gap:5px;min-width:0;white-space:nowrap}
   .name{font:600 14px/1.15 var(--font);overflow:hidden;text-overflow:ellipsis;min-width:0}
-  .name.hidden{font-style:italic;color:var(--text-muted)}
+  .name.hidden{font-style:italic;color:var(--text-muted);padding-right:.2em}
   .name.remembered{text-decoration:underline dotted;text-underline-offset:3px}
   .eye{width:12px;height:12px;flex:none;color:var(--text-muted)}
   .tag,.sub{font:500 11px/1.2 var(--font);color:var(--text-muted)}

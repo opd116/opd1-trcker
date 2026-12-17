@@ -3,19 +3,27 @@
 ## Merge pass and Net RR fix (R225) - 2026-12-17
 
 - **User request (via the coordinator):** merge any finished PR and keep improving; PRs still waiting on the user's Windows test stay open.
-- **Merge pass:** the only open PR is #28 (italic hidden names lose their last letter's tip); it waits on the user's Windows test, so it was left open.
+- **Merge pass:** the only open PR was #28 (italic hidden names lose their last letter's tip); first left for the user's Windows test, then verified by the simulator and merged (below).
 - **Found by the simulator (run on main a62d52d):** the Competitive page showed Net RR -21 for the captured act, whose rank went from Ascendant 1 74 RR to Ascendant 1 80 RR. Riot's per-match change overstates a loss at a tier's floor, so summing it drifts.
 - **Done (branch `claude/project-thread-hb1ks6`):** `crates/core/src/mystats.rs` `act_net_rr`, later `net_rr` (R225); the Net RR tooltip says it is how far the rank moved; the simulator asserts `+6`. Tests: new `net_rr_is_how_far_the_rank_moved` (the captured act's 20 updates; fails before the fix); fixtures whose RR after did not follow their change were made consistent (`last_7_days_crosses_the_act_start`, store's `rr_row_after`); `rank_card_counts_averages_and_recent_changes` now expects 191 (its rank moved from 12 / 10 to 14 / 1).
 - **Verification (local, Linux):** cargo fmt / clippy `-D warnings` / test workspace green; svelte-check 0/0; Vitest 725; UI build; `npm --prefix ui run sim` green.
 - **Merged:** the user wrote «ادمج هذا» (2026-12-17); PR 29 merged into main (`473be01`), CI green on its head `fa572fb`, installer run `50150343606`.
 - **Day and session RR (R225 extended), branch `claude/project-thread-hb1ks6`:** History's day pill and the Competitive session Net RR now follow the rank too (`mystats::net_rr`; `HistoryRow.absoluteRr` from `comp_updates.rr_after`; `historyv2.ts` `dayNet`). The captured Tuesday: ▼10 → ▲3; the simulator asserts it. Tests: `session_net_rr_is_how_far_the_rank_moved`, the History day test, contract golden + keys updated. Demo rows send `absoluteRr: null` (sum fallback), so no Compact reference changes.
 - **New rule R226:** information or look changes go to the user first with screenshots; everything else merges by itself after the simulator, tests, CI and rules review pass.
-- **Next:** the user's Windows test of PR 28; keep improving under R226.
+- **PR 28 (italic last letter), 2026-12-17:** the user does not want to test it in a game himself (the simulator exists for that). It needed no Windows: the simulator renders the release UI in Chromium, the engine WebView2 runs, and its `checkText` catches the cut slant. Main merged into its branch (handoff kept both sides), simulator and checks green, merged under R226 (`4757776`) (no new information, no change to the approved look: the Compact references pass unchanged).
+- **Next:** keep improving under R226; a new capture with party, name-service and a finished comp match would widen the simulator.
 
 
 ## Read first
 
 Read `AGENTS.md`, `CLAUDE.md`, then the relevant user requirements and decisions. No agent plugin, external design folder or special handoff command is required.
+
+## First simulator pass - 2026-12-16
+
+- **User request:** after PR 27, test the tracker with the simulator and fix what it finds; ordinary fixes just done and reported, anything radical described first (fhd, 2026-12-16, via the coordinator).
+- **Found and fixed (branch `claude/project-thread-ny6e80`):** hidden names in italic lost the tip of their last letter (Live rows, Glance, profile header, Top teammates, waiting view): the ellipsis box clipped the slant. `padding-right: 0.2em` on those, as History and the recap already had. `ui/tests/checks.ts` `checkText` now counts an italic last glyph's overhang and reports a cut by an ellipsis box whose text fits (upright glyphs unchanged).
+- **Looked at, not app bugs (capture gaps):** visible players' names `—` (no name-service answer captured), the duo partner shown with ⟲5 and no own-party mark (no party answer), Competitive's 5 act matches vs 20 chart points (only recent match-details captured).
+- **Verification:** `npm --prefix ui run sim` green; Playwright 375 passed / 37 skipped; vitest 725; `npm run check` 0/0.
 
 ## Live-match simulator (R224) - 2026-12-15
 

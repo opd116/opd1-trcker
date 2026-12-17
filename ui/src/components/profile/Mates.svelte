@@ -155,6 +155,7 @@
   .nm.hidden {
     font-style: italic;
     color: var(--text-muted);
+    padding-right: 0.2em;
   }
 
   /* The dotted underline hangs below the clipped box: widen the paint clip (as the live roster rows do). */

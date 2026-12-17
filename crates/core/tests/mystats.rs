@@ -619,7 +619,9 @@ fn rank_card_counts_averages_and_recent_changes() {
     assert_eq!((r.tier, r.rr, r.rr_to_next), (Some(14), Some(1), Some(99)));
     // The draw counts as neither.
     assert_eq!((r.wins, r.losses), (Some(3), Some(2)));
-    assert_eq!(r.net_rr, Some(116));
+    // How far the rank moved: from 12 / 10 RR after the placements (whose
+    // own change, 0, stands in for RR before it) to 14 / 1 RR.
+    assert_eq!(r.net_rr, Some(191));
     assert_eq!(r.avg_win, Some(22.0));
     assert_eq!(r.avg_loss, Some(-17.0));
     // Newest first, capped at 5, placements excluded.
@@ -1090,6 +1092,64 @@ fn no_current_session_6h_after_the_last_match() {
     assert_eq!(session_at(last + 6 * HOUR + 1), None);
 }
 
+/// Net RR follows the rank, not the sum of Riot's per-match changes: a loss
+/// at a tier's floor reports more than it takes, a promotion resets RR.
+/// The numbers are the user's captured act (2026-12-03): 21 updates whose
+/// reported changes sum to -21, while the rank went from Ascendant 1 74 RR
+/// (89 after the first match's +15) to Ascendant 1 80 RR: +6.
+#[test]
+fn net_rr_is_how_far_the_rank_moved() {
+    let a = act();
+    let n = names();
+    let rows = [
+        (21, 21, 89, 15),
+        (21, 22, 10, 16),
+        (22, 22, 0, -19),
+        (22, 21, 76, -24),
+        (21, 21, 56, -20),
+        (21, 21, 35, -21),
+        (21, 21, 13, -22),
+        (21, 21, 31, 18),
+        (21, 21, 11, -20),
+        (21, 21, 30, 19),
+        (21, 21, 50, 20),
+        (21, 21, 50, 0),
+        (21, 21, 69, 19),
+        (21, 21, 46, -23),
+        (21, 21, 61, 15),
+        (21, 21, 77, 16),
+        (21, 21, 93, 16),
+        (21, 22, 10, 16),
+        (22, 22, 0, -22),
+        (22, 21, 80, -20),
+    ];
+    let updates: Vec<CompUpdateRow> = rows
+        .iter()
+        .enumerate()
+        .map(|(i, &(before, after, rr, earned))| {
+            update(
+                &format!("u{i}"),
+                ACT,
+                ACT_START + i as i64 * HOUR,
+                (before, after),
+                rr,
+                earned,
+            )
+        })
+        .collect();
+    assert_eq!(updates.iter().map(|u| u.rr_earned).sum::<i64>(), -21);
+    let s = build(input(&a, &[], &updates, &n));
+    assert_eq!(s.rank.net_rr, Some(80 - 74));
+
+    // Placements only (no ranked tier yet): the reported changes.
+    let placements = [update("p0", ACT, ACT_START, (0, 0), 0, 0)];
+    let s = build(input(&a, &[], &placements, &n));
+    assert_eq!(s.rank.net_rr, Some(0));
+    // No update at all: unknown.
+    let s = build(input(&a, &[], &[], &n));
+    assert_eq!(s.rank.net_rr, None);
+}
+
 /// m4: "last 7 days" is a time window — it counts the previous act's
 /// games inside it too; everything else stays on the current act.
 #[test]
@@ -1106,7 +1166,7 @@ fn last_7_days_crosses_the_act_start() {
                 ACT,
                 ACT_START + i * HOUR,
                 (15, 15),
-                50,
+                40 + 10 * i,
                 10,
             )
         })

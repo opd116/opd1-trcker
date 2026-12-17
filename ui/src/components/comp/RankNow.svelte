@@ -50,7 +50,7 @@
         tip:
           games === null
             ? ""
-            : `All ${plural(games, "match", "matches")} this act.` + (series > 40 ? " The chart’s RR covers only its last 40." : ""),
+            : `How far your rank moved over all ${plural(games, "match", "matches")} this act.` + (series > 40 ? " The chart’s RR covers only its last 40." : ""),
       },
       { l: "Avg win", v: signed(r?.avgWin), c: tone(r?.avgWin), tip: "Average RR gained per win" },
       { l: "Avg loss", v: signed(r?.avgLoss), c: tone(r?.avgLoss), tip: "Average RR lost per loss" },

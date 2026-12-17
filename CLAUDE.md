@@ -36,6 +36,7 @@ The name is spelled `OPD1 TRCKER` on purpose. Never "correct" it to TRACKER.
 | R222 | 2026-12-15 | active | Profile from Live: last 5, K/D/HS% hidden under a lock with `Show last 20 matches stats` (current act's 20); reset on match end or dodge; party last 5; own page act-20 without sync; Avg ACS removed |
 | R223 | 2026-12-15 | active | Review suggestions 2, 3, 4, 7, 8 cancelled for good |
 | R224 | 2026-12-15 | active | Live-match simulator: the whole app on the real captures (real backend + release UI as WebView2, clocks at capture time), `npm --prefix ui run sim`, in CI with screenshots |
+| R225 | 2026-12-17 | active | Comp page Net RR = how far the rank moved over the act (RR after the newest update less RR before the oldest), not the sum of Riot's per-match changes |
 
 
 ## Working with the user

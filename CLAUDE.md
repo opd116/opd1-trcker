@@ -37,6 +37,7 @@ The name is spelled `OPD1 TRCKER` on purpose. Never "correct" it to TRACKER.
 | R223 | 2026-12-15 | active | Review suggestions 2, 3, 4, 7, 8 cancelled for good |
 | R224 | 2026-12-15 | active | Live-match simulator: the whole app on the real captures (real backend + release UI as WebView2, clocks at capture time), `npm --prefix ui run sim`, in CI with screenshots |
 | R225 | 2026-12-17 | active | Comp page Net RR = how far the rank moved over the act (RR after the newest update less RR before the oldest), not the sum of Riot's per-match changes |
+| R226 | 2026-12-17 | active | Changes to what the tracker can know or to its design/look go to the user first with screenshots; every other fix merges by itself once simulator, tests, CI and rules review pass |
 
 
 ## Working with the user

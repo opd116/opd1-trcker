@@ -1629,6 +1629,13 @@ Every ruling made while building OPD1 TRCKER, in number order (R1 to R176). Each
 - **Who:** Claude's call, an ordinary fix under the user's standing wish (2026-12-16).
 - **Status:** active.
 
+### R226 - Automatic merge for ordinary fixes; information and look changes go to the user (2026-12-17)
+
+- **What:** a change that alters what information the tracker can know (what it reads or requests, what it can learn about players) or the design and look comes to the user first, with screenshots or a plain explanation, and waits for his answer. Every other fix or improvement merges on its own once the live-match simulator (R224), the local checks and CI on its exact head are green and the rules review is clean.
+- **Supersedes:** for those other changes, the need for the user's own «ادمج» before a merge. Information and look changes still wait for him.
+- **Why:** the user's own words (2026-12-17), relayed from his chat; the same message approved merging PR 29 (R225).
+- **Status:** active.
+
 ## User decisions index
 
 Each row is a dated block of `docs/requirements-raw.md`, in file order. That file is the source of truth for the user's wishes; never reword it, only append supersession markers.
@@ -1663,3 +1670,4 @@ Each row is a dated block of `docs/requirements-raw.md`, in file order. That fil
 | 2026-12-15 | `2026-12-15 — قفل إحصائيات آخر 20 في البروفايل (R222)` | Profile from Live: last 5, K/D and HS% hidden under a lock with `Show last 20 matches stats`; lock resets when the match ends or on a dodge; party last 5 only; own page last 20; Avg ACS removed (R222). |
 | 2026-12-15 | `2026-12-15 — إلغاء اقتراحات 2 و3 و4 و7 و8 (R223)` | Suggestions 2, 3, 4, 7, 8 cancelled for good; the user will plan them himself if wanted (R223). |
 | 2026-12-15 | `2026-12-15 — محاكاة مباراة حية من الملفات المحفوظة (R224)` | A saved mechanism that tests the whole app as in a live match from the user's captures, used as they are; relied on instead of real use (R224). |
+| 2026-12-17 | `2026-12-17 — الدمج التلقائي وإيش يرجع للمستخدم (R226)` | Changes to what the tracker can know or to its look go to the user first with pictures; everything else merges by itself after the simulator, tests and CI pass; PR 29 merged (R226). |

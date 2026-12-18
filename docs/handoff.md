@@ -1,4 +1,12 @@
-# Current handoff — 2026-12-17
+# Current handoff — 2026-12-18
+
+## "More hidden names than before?" - 2026-12-18
+
+- **User question (via the coordinator):** more players seem to show as hidden lately; hidden names are never requested, but the other ways should still find them.
+- **Checked:** no regression found. The ways a hidden player's name is known: a name-service answer from a time that player was visible (live roster, after each match for its players, profiles, scoreboards, backfill), stored by PUUID and shown in the remembered style. Riot blanks anyone who hides at the moment of the ask, and the captured match-details carry no names at all (all 292 rows blank, the user's own included), so match-details is no longer a source. The H2 gate (2026-12-08: the fill sends only when the presence says the menus or the Range) reads the current `matchPresenceData.sessionLoopState` format correctly (checked on the four captures). All 50 names tests pass.
+- **Changed:** the two names summaries (`names: N of M resolved`, `names fill: N of M asked answered with a name`; counts only, no ids) are now `info`, so the in-app log (Ctrl+Shift+L) shows how many names Riot gave and how many it left blank.
+- **Next:** read a real log after a match to see the blank share.
+
 
 ## Merge pass and Net RR fix (R225) - 2026-12-17
 

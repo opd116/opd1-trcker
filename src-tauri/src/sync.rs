@@ -2050,7 +2050,9 @@ async fn names_step(
         // retry (their counts differ): keep a wake-up for the next one.
         live.arm_names_retry_wake();
     }
-    log::debug!("names: {} of {} resolved", learned.len(), asked.len());
+    // Info, so the in-app log (Ctrl+Shift+L) shows how many names Riot
+    // gave and how many it left blank (a player hiding now).
+    log::info!("names: {} of {} resolved", learned.len(), asked.len());
     save_names(st, learned).await;
     st.publish();
     // R23: an open Details of one of them shows the name (or `—`) too.
@@ -2208,7 +2210,7 @@ pub async fn fill_names_step(st: &Arc<AppState>, session: &RiotSession) -> Resul
         .filter(|a| !named.contains(a.puuid.as_str()))
         .cloned()
         .collect();
-    log::debug!(
+    log::info!(
         "names fill: {} of {} asked answered with a name",
         learned.len(),
         asks.len()

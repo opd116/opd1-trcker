@@ -86,7 +86,7 @@ test("hidden names: the agent name in italic without a tag; a remembered name is
   await pointerAway(page);
 });
 
-test("tooltips: peak (with its tier image), played before (key/value), party, win/loss bar", async ({ page }) => {
+test("tooltips: peak (with its tier image), played before (`N with · M against`), party, win/loss bar", async ({ page }) => {
   await openScene(page, "ingame", {}, { clock: "manual" });
   const hover = async (sel: string) => {
     await pointerAway(page);

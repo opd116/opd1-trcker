@@ -5,7 +5,7 @@
 - **User request:** the code workshop found 4 places where CLAUDE.md and the Live code disagree. Items 1 (Last 5), 2 (party tooltip) and 4 (Peak line): the app wins, remove the old rule text and any code kept only for it. Item 3 (⟲ tooltip): the app follows the rule. Close every open PR and archive old branches; don't touch Settings; workshop redo dropped.
 - **Done (branch `claude/project-thread-3cnq4n`):** CLAUDE.md now describes the streak arrow + tooltip, `Queued together` / `Probably queued together` + names, `V26 A4 · 1mo ago` / `This act`; `docs/design-spec.md` gets an R228 note (its v2/v8 text is history). Live and Glance ⟲ tooltip is the plain line `1 with · 0 against` (`livev2.ts` `met.tip`); the tooltip's key/value variant (`data-tip-kv`), used only there, is removed with its CSS and test. No old W/L-squares code was left to remove.
 - **PRs and branches:** no PR was open. Two stale branches remain: `feat/compact-redesign` (fully in main) and `claude/project-thread-9l1wyw` (closed PR 21, the 2026-12 review doc). Tag push is refused by the proxy and branch deletion was blocked by auto mode; asked the user.
-- **Verification (local):** svelte-check 0/0; Vitest 725 (+1 skipped); Playwright live-v2 + compact-redesign 68 passed; simulator green (171 Riot calls). Before/after screenshots in `/mnt/project-files/encounters-tooltip-2026-12-21/`.
+- **Verification (local):** svelte-check 0/0; Vitest 725 (+1 skipped); Playwright live-v2 + compact-redesign 68 passed; simulator green (171 Riot calls). Before/after screenshots sent to the user in the thread.
 - **Next:** look change (R226): wait for the user's approval, then merge.
 
 ## Small match window for another player's Recent matches (R227) - 2026-12-21

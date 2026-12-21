@@ -906,7 +906,8 @@ interface MatchDetailsView {            // NEW — invoke('match_details', { mat
     players: { puuid: string; name: DisplayName; agentId: string | null; tier: number | null;
                kills: number | null; deaths: number | null; assists: number | null;   // R124: null (never a counted 0/0/0) when the player has no stats row; the row shows — (golden match_details_view.json, row enemy-3: kills, deaths, assists, acs, adr and hsPct all null). `tier` is independent of the stats (R81): it comes from the player's competitive_tier, so a ranked player with no stats row still has one and the rank icon draws next to the — cells
                acs: number | null; adr: number | null; hsPct: number | null;   // hsPct 0..1; null without a stats row; adr is also null when only the damage is unknown
-               isSelf: boolean; isFocus: boolean }[];   // sorted by ACS desc
+               isSelf: boolean; isFocus: boolean;
+               party: number | null }[];   // sorted by ACS desc; party (R227): group number of players sharing the match's partyId, null when solo
   }[];
 }
 
@@ -942,7 +943,7 @@ interface Meta { agents: Record<string,{name:string}>; maps: Record<string,{name
 | Top 3 | `details.topTeammates[].{puuid,name,count}` plus a live join on `live.players[].{puuid,name.kind,agentId,rank.tier}` | existing |
 | Loadout | `details.loadout.{vandal,phantom,operator,sheriff}.{chromaId,skinName,chromaName,tierId}` (each key tri-state, R97) → `assetUrl('chroma')`, `assetUrl('contentTier')` | **NEW** shape + kind |
 | Match header | `mdv.{mapId,queueId,startMs,durationMs}`, `teams[0/1].{result,roundsWon,firstHalf}` | **NEW** command |
-| Scoreboard | `mdv.teams[].players[].{name,agentId,tier,kills,deaths,assists,acs,adr,hsPct,isSelf,isFocus}`, `mdv.perspective` (`kills, deaths, assists, acs, adr, hsPct` are `null` for a player with no stats row and render `—`, R124; `adr` is also `null` when the damage is unknown; `tier` is independent of the stats, R81, so the rank icon still draws) | **NEW** |
+| Scoreboard | `mdv.teams[].players[].{name,agentId,tier,kills,deaths,assists,acs,adr,hsPct,isSelf,isFocus,party}`, `mdv.perspective` (`kills, deaths, assists, acs, adr, hsPct` are `null` for a player with no stats row and render `—`, R124; `adr` is also `null` when the damage is unknown; `tier` is independent of the stats, R81, so the rank icon still draws) | **NEW** |
 
 ### 7.3 Backend deltas this spec depends on (for the plan; no code here)
 

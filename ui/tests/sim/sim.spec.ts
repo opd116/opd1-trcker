@@ -160,6 +160,9 @@ test("a real evening, played back through the whole app", async ({ page }) => {
   await expect(mini).toHaveAttribute("aria-busy", "false");
   await expect(mini.locator(".mteam")).toHaveCount(2);
   await shot("ingame-recent-match");
+  // Both teams fit the window without scrolling (the profile behind it may scroll).
+  const overflow = await mini.evaluate((el) => el.scrollHeight - el.clientHeight);
+  if (overflow > 0) problems.push(`ingame-recent-match: the match window scrolls (${overflow}px)`);
   await page.keyboard.press("Escape");
   await expect(mini).toHaveCount(0);
   await expect(dialog).toBeVisible();

@@ -12,11 +12,12 @@
   import { onDestroy, tick, untrack } from "svelte";
   import { closeMatch, getMatchDetails } from "../../lib/api";
   import { assetUrl } from "../../lib/assets";
-  import { DETAILS_RETRY_MS, DETAILS_TIMEOUT_MS } from "../../lib/boot";
+  import { DETAILS_RETRY_MS, DETAILS_TIMEOUT_MS, miniOpen, openMatch as boardSlot } from "../../lib/boot";
   import { emptyMatch } from "../../lib/details";
   import { RESULT_WORD_BIG, endMs, stamp } from "../../lib/historyv2";
   import { retryImg } from "../../lib/imgRetry";
   import { groupSpans, partyColor, plainName } from "../../lib/livev2";
+  import { router } from "../../lib/router.svelte";
   import { agentName, isRankedTier, mapName } from "../../lib/meta";
   import { nameParts } from "../../lib/savedv2";
   import { meta, miniMatch, now } from "../../lib/stores";
@@ -32,12 +33,21 @@
   // Opened once per mount: the drawer mounts a new window for another match.
   const id = untrack(() => matchId);
   const focusId = untrack(() => focus);
+  miniOpen.id = id;
   miniMatch
     .open(id, (m) => getMatchDetails(m, focusId), { retryMs: DETAILS_RETRY_MS, timeoutMs: DETAILS_TIMEOUT_MS, settle: emptyMatch })
     .catch((err: unknown) => reportError("mini match", err));
   onDestroy(() => {
+    miniOpen.id = null;
     miniMatch.close();
-    closeMatch(id).catch((err: unknown) => reportError("mini match close", err));
+    // A scoreboard under the drawer: Rust's one open match goes back to it (a DB read), so its name pushes resume.
+    const under = router.matchId;
+    const underFocus = router.matchFocus;
+    if (under !== null && underFocus !== null) {
+      boardSlot.open(under, (m) => getMatchDetails(m, underFocus)).catch((err: unknown) => reportError("match", err));
+    } else {
+      closeMatch(id).catch((err: unknown) => reportError("mini match close", err));
+    }
   });
 
   const view = $derived($miniMatch?.matchId === id ? $miniMatch : null);
@@ -468,13 +478,14 @@
     font: 600 12px/1 var(--font);
   }
 
+  /* Filled, not outlined: Live's outlined tag means "Saved". */
   .tag-owner {
     flex: none;
-    font: 600 12px/14px var(--font);
-    color: var(--text);
-    border: 1px solid var(--line-strong, #484848);
+    font: 600 12px/16px var(--font);
+    color: var(--bg, #0c0b0c);
+    background: var(--text-soft);
     border-radius: 4px;
-    padding: 0 4px;
+    padding: 0 5px;
   }
 
   .subline {

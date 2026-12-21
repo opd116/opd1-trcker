@@ -1,7 +1,7 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { derived, get, readable, writable } from "svelte/store";
 import { myStats, tauriBridge } from "./api";
-import { loadMeta, miniMatch, openDetails, openMatch, startLive, startMyStats } from "./boot";
+import { loadMeta, miniMatch, miniOpen, openDetails, openMatch, startLive, startMyStats } from "./boot";
 import { backFromMatch, closeProfile, onStage, setLiveCardLookup, startPage } from "./router.svelte";
 import { hideTip } from "./tooltip.svelte";
 import type { LiveState, MatchDetailsView, Meta, MyStats, PlayerDetails, Stage } from "./types";
@@ -216,8 +216,8 @@ export async function startFeeds(): Promise<void> {
     // R150: Rust emits the open match again when names arrived for it (`MatchDetailsView`, same shape as `match_details`).
     tauriBridge
       .listen<MatchDetailsView>("match", (e) => {
-        openMatch.event(e.payload);
-        miniMatch.event(e.payload);
+        if (miniOpen.id !== null) miniMatch.event(e.payload);
+        else openMatch.event(e.payload);
         matchEvents.set(e.payload);
       })
       .catch(failed("match event")),

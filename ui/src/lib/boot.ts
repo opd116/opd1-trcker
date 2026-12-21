@@ -352,3 +352,8 @@ export const openMatch = matchSlot();
  * scoreboard under the drawer keeps its own; the `match` listener feeds both.
  */
 export const miniMatch = matchSlot();
+/**
+ * The match the small window has open, or null. Rust keeps one open match: while the window is up its `match` pushes
+ * are the window's, and on close the scoreboard under the drawer (if any) is opened again so its pushes come back.
+ */
+export const miniOpen: { id: string | null } = { id: null };

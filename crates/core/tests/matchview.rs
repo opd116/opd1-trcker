@@ -836,3 +836,39 @@ fn the_users_blank_row_falls_back_to_the_players_table_name() {
     });
     assert_eq!(names(&v)[ME], visible("Fahad", "OPD1"));
 }
+
+/// R227: players who share a non-empty party id get the same small group
+/// number; a solo party id (or none, or an empty one) is no group. The ids
+/// themselves never reach the view.
+#[test]
+fn shared_party_ids_become_group_numbers() {
+    let with_party = |mut p: MatchPlayer, id: &str| {
+        p.party_id = Some(id.to_string());
+        p
+    };
+    let m = duel(vec![
+        with_party(player("a", "Blue", "A"), "duo-1"),
+        with_party(player("b", "Blue", "B"), "solo"),
+        with_party(player("c", "Blue", "C"), "duo-1"),
+        with_party(player("d", "Red", "D"), "trio"),
+        with_party(player("e", "Red", "E"), "trio"),
+        with_party(player("f", "Red", "F"), "trio"),
+        with_party(player("g", "Red", "G"), ""),
+        player("h", "Red", "H"),
+    ]);
+    let v = Ctx::new(None, "a").view(&m);
+    let party: HashMap<&str, Option<u8>> = v
+        .teams
+        .iter()
+        .flat_map(|t| t.players.iter())
+        .map(|p| (p.puuid.as_str(), p.party))
+        .collect();
+    assert_eq!(party["a"], Some(0));
+    assert_eq!(party["c"], Some(0));
+    assert_eq!(party["b"], None, "a party of one is no group");
+    assert_eq!(party["d"], Some(1));
+    assert_eq!(party["e"], Some(1));
+    assert_eq!(party["f"], Some(1));
+    assert_eq!(party["g"], None, "an empty id is no party");
+    assert_eq!(party["h"], None);
+}

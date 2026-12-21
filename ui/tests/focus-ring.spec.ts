@@ -109,6 +109,10 @@ const FAHAD = PUUID.fahad!;
 const rail = (label: string) => (page: Page) => screenNav(page, label);
 const titleButton = (label: string) => (page: Page) => page.locator(`#app > header button[aria-label="${label}"]`);
 const scoreboardRows = (page: Page) => page.getByRole("dialog").getByRole("button", { name: /Open scoreboard$/ });
+/** The drawer's encounter rows only (R227: another player's recent rows are buttons too). */
+const encounterRows = (page: Page) => page.getByRole("dialog").locator('[aria-label="Encounters"]').getByRole("button", { name: /Open scoreboard$/ });
+/** The drawer's recent-match rows only. */
+const recentRows = (page: Page) => page.getByRole("dialog").locator(".rm .row.link");
 
 const TARGETS: Target[] = [
   { name: "compact nav: Live (the first item)", scene: "ingame", el: rail("Live") },
@@ -122,8 +126,10 @@ const TARGETS: Target[] = [
   { name: "history: the last row (below the fold)", scene: "closed", params: { screen: "history" }, el: (p) => p.locator("main .row[data-row]").last(), inset: true },
   { name: "saved: the first row", scene: "closed", params: { screen: "saved" }, el: (p) => p.locator("main .row[data-row]").first(), inset: true },
   { name: "saved: the last row", scene: "closed", params: { screen: "saved" }, el: (p) => p.locator("main .row[data-row]").last(), inset: true },
-  { name: "drawer: the first encounter row", scene: "ingame", params: { profile: MARA }, el: (p) => scoreboardRows(p).first(), inset: true },
-  { name: "drawer: the last encounter row", scene: "ingame", params: { profile: MARA }, el: (p) => scoreboardRows(p).last(), inset: true },
+  { name: "drawer: the first encounter row", scene: "ingame", params: { profile: MARA }, el: (p) => encounterRows(p).first(), inset: true },
+  { name: "drawer: the last encounter row", scene: "ingame", params: { profile: MARA }, el: (p) => encounterRows(p).last(), inset: true },
+  { name: "drawer: another player's first recent row", scene: "ingame", params: { profile: MARA }, el: (p) => recentRows(p).first(), inset: true },
+  { name: "drawer: another player's last recent row", scene: "ingame", params: { profile: MARA }, el: (p) => recentRows(p).last(), inset: true },
   { name: "drawer: the user's first recent row", scene: "ingame", params: { profile: FAHAD }, el: (p) => scoreboardRows(p).first(), inset: true },
   { name: "drawer: the user's last recent row", scene: "ingame", params: { profile: FAHAD }, el: (p) => scoreboardRows(p).last(), inset: true },
   { name: "scoreboard: Back", scene: "match", el: (p) => p.locator("main .match .back") },

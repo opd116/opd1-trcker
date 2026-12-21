@@ -205,7 +205,7 @@ function stat<T>(v: T | null | undefined, text: (v: T) => string, color: (v: T |
   return { text: v === null ? DASH : text(v), color: color(v) };
 }
 
-interface PartySpan { group: number; first: number; last: number; lane: number }
+export interface PartySpan { group: number; first: number; last: number; lane: number }
 
 /**
  * R218: each shown party's spine runs from its first to its last member in `list`, through the rows between
@@ -213,10 +213,17 @@ interface PartySpan { group: number; first: number; last: number; lane: number }
  * get separate lanes: the shorter one keeps the reference position (lane 0), the longer one runs further left.
  */
 export function partySpans(list: readonly PlayerCard[]): PartySpan[] {
+  return groupSpans(list.map((c) => (showParty(c) ? c.party!.group : null)));
+}
+
+/**
+ * `partySpans` over plain group numbers (null = no party), one per row in display order. R227's small match window
+ * draws a finished match's parties with it.
+ */
+export function groupSpans(groups: readonly (number | null)[]): PartySpan[] {
   const spans = new Map<number, PartySpan>();
-  list.forEach((c, i) => {
-    if (!showParty(c)) return;
-    const g = c.party!.group;
+  groups.forEach((g, i) => {
+    if (g === null) return;
     const s = spans.get(g);
     if (s) s.last = i;
     else spans.set(g, { group: g, first: i, last: i, lane: 0 });

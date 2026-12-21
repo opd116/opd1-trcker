@@ -1636,6 +1636,15 @@ Every ruling made while building OPD1 TRCKER, in number order (R1 to R176). Each
 - **Why:** the user's own words (2026-12-17), relayed from his chat; the same message approved merging PR 29 (R225).
 - **Status:** active.
 
+### R227 - Another player's Recent matches open a small Live-style match window (2026-12-21)
+
+- **What:** in the profile drawer, a click on a row of ANOTHER player's Recent matches opens that match in a small window over the drawer (`MiniMatch.svelte`, 580px, backdrop; ×, the backdrop or Escape close it and the profile is still there). It is laid out exactly like the Live match: a header with the map box, the result and the score; one panel per team with Live's team strip (team name, `Rank`, then `K · D · A`) and Live's rows (party spine with arrows and party-coloured portrait frame, portrait, name under the hidden-name rules, agent under it, rank). The only numbers are each player's Kills, Deaths and Assists: no K/D, ACS, ADR, HS%, halves or MVP. The player whose profile it is stands out (round 3, user 2026-12-21: lighter row, name and portrait box in the owner colour `#b79cff`, corner brackets around the box, tooltip `The profile you opened`; a party frame keeps its party colour inside the brackets); a player who is also in the user's current live match has the name in `#ffb36b` (tooltip `Also in your current match`); the user's own row, when they played, has Live's own-row look (R222: red edge, light red tint, `You`). Both teams fit at 700×860 without scrolling. The user's own Recent matches, encounters, History, Competitive and the recap keep the full scoreboard.
+- **Parties:** from the match's own match-details `partyId` (already stored per row): players sharing one non-empty id are a group (`ScoreRow.party`, a small number; the id never leaves Rust), drawn with Live's colours and spine (R208, R209, R218 lanes). This is exact data of that match, not the Live guess.
+- **Data and requests:** the match is already stored, so opening it is a DB read (`match_details`, its own UI slot). Names it lacks follow the scoreboard rule (asked only between matches; never a live-incognito player, R150). No new request.
+- **Why:** the user's answer to the open question (2026-12-21), then his notes on the first version the same day: like the Live match with only the three numbers added, small and as its own window, groups linked with Live's colours and lines, the profile's owner marked.
+- **Who:** the user; sizes and the owner mark's look are Claude's, from Live's tokens.
+- **Status:** active; the user approved the look (2026-12-21).
+
 ## User decisions index
 
 Each row is a dated block of `docs/requirements-raw.md`, in file order. That file is the source of truth for the user's wishes; never reword it, only append supersession markers.
@@ -1671,3 +1680,4 @@ Each row is a dated block of `docs/requirements-raw.md`, in file order. That fil
 | 2026-12-15 | `2026-12-15 — إلغاء اقتراحات 2 و3 و4 و7 و8 (R223)` | Suggestions 2, 3, 4, 7, 8 cancelled for good; the user will plan them himself if wanted (R223). |
 | 2026-12-15 | `2026-12-15 — محاكاة مباراة حية من الملفات المحفوظة (R224)` | A saved mechanism that tests the whole app as in a live match from the user's captures, used as they are; relied on instead of real use (R224). |
 | 2026-12-17 | `2026-12-17 — الدمج التلقائي وإيش يرجع للمستخدم (R226)` | Changes to what the tracker can know or to its look go to the user first with pictures; everything else merges by itself after the simulator, tests and CI pass; PR 29 merged (R226). |
+| 2026-12-21 | `2026-12-21 — مباريات اللاعب الأخيرة تفتح لوحة مصغرة (R227)` | Another player's Recent matches open the match in a small window laid out like the Live match: Live rows with parties, K, D and A only, the profile's owner marked (R227). |

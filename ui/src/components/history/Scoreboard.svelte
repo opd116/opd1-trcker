@@ -7,7 +7,7 @@
   `match_details` when the match opened); a `match` event replaces it in place (names that arrived later).
   Ported from the old Match page: hidden names (the backend's DisplayName), `—` for a player without a stats row (the
   rank icon stays), a no-team mode (Deathmatch) as one `Players` block, and the settled-empty view (`emptyMatch`, no
-  teams). The design's party gutter is kept as empty space: `match_details` has no party field.
+  teams). The design's party gutter is kept as empty space (the rows' `party` serves R227's small match window).
 -->
 <script lang="ts">
   import { matchHistory } from "../../lib/api";

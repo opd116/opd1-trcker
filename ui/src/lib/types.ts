@@ -231,6 +231,8 @@ export interface ScoreRow {
   hsPct: number | null;
   isSelf: boolean;
   isFocus: boolean;
+  /** R227: the player's party in this match (0, 1, …), shared by those who queued together; null when solo. */
+  party: number | null;
 }
 
 export interface MatchTeamView {

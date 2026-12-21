@@ -1,4 +1,15 @@
-# Current handoff — 2026-12-18
+# Current handoff — 2026-12-21
+
+## Small match window for another player's Recent matches (R227) - 2026-12-21
+
+- **User request:** another player's Recent matches should open the match, like the Live match, small, with kills, deaths and assists. First version (PR 32, `93cf77c`: a full-page board with K/D, ACS, halves) was rejected the same day: only Live's layout plus K, D, A; a small separate window; parties linked like Live; the profile's owner marked.
+- **Done (branch `claude/project-thread-va7cpx`):** `ui/src/components/profile/MiniMatch.svelte` (dialog over the drawer, own `miniMatch` slot in `boot.ts`, fed by the `match` event too); `ProfileDrawer.svelte` opens/closes it (Escape closes it first, focus back to the row); `RecentTable.svelte` rows of another player call `onmini`, the user's own still `openMatch`. Rust: `ScoreRow.party` (`crates/core/src/matchview.rs` `party_groups`: shared non-empty `partyId` -> group number). `livev2.ts` `groupSpans` (shared with `partySpans`). The first version's router flag and `history/MiniBoard.svelte` are gone.
+- **One open match in Rust:** while the window is up its `match` pushes go only to the window (`boot.ts` `miniOpen`); on close a scoreboard under the drawer is opened again (a DB read) so its pushes resume, else the match is closed. Owner tag is filled (Live's outlined tag means Saved). Rules review round 2: fixed these plus the sim's window no-scroll check and stale docs.
+- **Tests:** `ui/tests/mini-board.spec.ts` (headings exactly Rank, K, D, A; no K/D, ACS, ADR, HS%, halves; owner mark; 5 party links in the demo; clip/overlap/scroll; Escape, ×, backdrop); `crates/core/tests/matchview.rs` `shared_party_ids_become_group_numbers`; contract golden + keys (`party`); focus-ring targets; simulator step `10-ingame-recent-match` (the captured match shows a duo and a trio).
+- **Verification (local, Linux):** cargo fmt / clippy / workspace tests green; svelte-check 0/0; Vitest 726; Playwright 380 passed / 37 skipped (visual, CI-only); simulator green (160 Riot calls, no R150 leak).
+- **Round 3 (user 2026-12-21, «ممتازه بس…»):** owner = violet name + violet portrait box + corner brackets (no edge, no tag); players also in the current live match (from `$live`, the user aside) = name in light orange with a tooltip. Simulator and checks green.
+- **Approved:** the user wrote «تمام معتمد … ندمج لو خلصت بعد الاختبارات» (2026-12-21); PR 32 merged after CI on its head.
+- **Next:** nothing open in this task.
 
 ## "More hidden names than before?" - 2026-12-18
 

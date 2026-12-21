@@ -346,3 +346,14 @@ export const openDetails = detailsSlot();
  * agent names in place. Same reasons as `openDetails` for living here.
  */
 export const openMatch = matchSlot();
+
+/**
+ * R227: the small match window over the profile drawer (another player's Recent matches). Its own slot, so a
+ * scoreboard under the drawer keeps its own; the `match` listener feeds both.
+ */
+export const miniMatch = matchSlot();
+/**
+ * The match the small window has open, or null. Rust keeps one open match: while the window is up its `match` pushes
+ * are the window's, and on close the scoreboard under the drawer (if any) is opened again so its pushes come back.
+ */
+export const miniOpen: { id: string | null } = { id: null };

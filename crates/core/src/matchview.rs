@@ -134,7 +134,28 @@ fn row_name(input: &MatchViewInput, p: &MatchPlayer) -> DisplayName {
     }
 }
 
-fn score_row(input: &MatchViewInput, p: &MatchPlayer) -> ScoreRow {
+/// R227: party id -> a small group number, for ids that two or more rows of
+/// the match share, numbered in the stored row order.
+fn party_groups(players: &[MatchPlayer]) -> HashMap<&str, u8> {
+    let mut count: HashMap<&str, usize> = HashMap::new();
+    for p in players {
+        if let Some(id) = non_empty(&p.party_id) {
+            *count.entry(id).or_default() += 1;
+        }
+    }
+    let mut groups = HashMap::new();
+    for p in players {
+        if let Some(id) = non_empty(&p.party_id) {
+            if count[id] >= 2 && !groups.contains_key(id) {
+                let next = u8::try_from(groups.len()).unwrap_or(u8::MAX);
+                groups.insert(id, next);
+            }
+        }
+    }
+    groups
+}
+
+fn score_row(input: &MatchViewInput, p: &MatchPlayer, groups: &HashMap<&str, u8>) -> ScoreRow {
     // Match-details stores no round count when the player had no stats row:
     // then K/D/A, ACS, ADR and HS% are unknown, not zero (R124).
     let rounds = p.rounds.filter(|&r| r > 0);
@@ -151,6 +172,7 @@ fn score_row(input: &MatchViewInput, p: &MatchPlayer) -> ScoreRow {
         hs_pct: stats::hs_pct(p.hs, p.bs, p.ls).filter(|_| rounds.is_some()),
         is_self: input.self_puuid == Some(p.puuid.as_str()),
         is_focus: p.puuid == input.focus_puuid,
+        party: non_empty(&p.party_id).and_then(|id| groups.get(id).copied()),
     }
 }
 
@@ -193,10 +215,11 @@ fn team_view(stored: &StoredMatch, team_id: &str, rows: Vec<ScoreRow>) -> MatchT
 /// single block with an empty `team_id` and no result, score or halves.
 pub fn build_match_view(input: MatchViewInput) -> MatchDetailsView {
     let stored = input.stored;
+    let groups = party_groups(&stored.players);
     let rows: Vec<(String, ScoreRow)> = stored
         .players
         .iter()
-        .map(|p| (p.team_id.clone(), score_row(&input, p)))
+        .map(|p| (p.team_id.clone(), score_row(&input, p, &groups)))
         .collect();
 
     let user_team = input

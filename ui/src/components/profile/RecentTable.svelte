@@ -1,8 +1,8 @@
 <!--
   RECENT MATCHES (R209 compact half-width panel): the newest 6 stored competitive matches. Result + score, map + when (exact in
   the tooltip), agent, K / D / A, and the rank during the match. The recent-match RR and IN YOUR MATCH columns the
-  owner screenshot removed do not show (their data stays available in `profile_extras`). The user's own rows open the
-  scoreboard; another player's are not links.
+  owner screenshot removed do not show (their data stays available in `profile_extras`). Every row opens its match:
+  the user's own rows the full scoreboard, another player's the small match window over the drawer (`onmini`, R227).
 -->
 <script lang="ts">
   import { assetUrl } from "../../lib/assets";
@@ -25,12 +25,14 @@
     extras: ProfileExtras | null | undefined;
     isSelf: boolean;
     puuid: string;
+    /** R227: another player's row opens the small match window (the drawer draws it). */
+    onmini?: (matchId: string) => void;
   }
 
-  let { rows, isSelf, puuid }: Props = $props();
+  let { rows, isSelf, puuid, onmini }: Props = $props();
 
   const views = $derived(rows ? rows.slice(0, RECENT_ROWS).map((m) => recentRow(m, $meta, $now)) : null);
-  const open = (matchId: string) => openMatch(matchId, { from: "profile", focusPuuid: puuid });
+  const open = (matchId: string) => (!isSelf && onmini ? onmini(matchId) : openMatch(matchId, { from: "profile", focusPuuid: puuid }));
 </script>
 
 {#snippet cells(m: NonNullable<typeof views>[number])}
@@ -64,20 +66,13 @@
       {/each}
     {:else if views.length === 0}
       <div class="row empty"><span>—</span></div>
-    {:else if isSelf}
+    {:else}
       {#each views as m (m.matchId)}
         <div class="row link" data-row="1" role="button" tabindex="0" aria-label={m.aria} onclick={() => open(m.matchId)} onkeydown={rowKeydown(() => open(m.matchId))}>
           {@render cells(m)}
           <svg width="7" height="12" viewBox="0 0 7 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"
             ><path d="M1.5 1.5L5.5 6l-4 4.5" /></svg
           >
-        </div>
-      {/each}
-    {:else}
-      {#each views as m (m.matchId)}
-        <div class="row">
-          {@render cells(m)}
-          <span></span>
         </div>
       {/each}
     {/if}

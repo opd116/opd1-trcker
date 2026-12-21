@@ -221,6 +221,7 @@ export const shapes = {
     hsPct: { kinds: ["number", "null"], fraction: true },
     isSelf: bool,
     isFocus: bool,
+    party: numOrNull,
   } satisfies ShapeOf<ScoreRow>,
 
   MatchTeamView: {

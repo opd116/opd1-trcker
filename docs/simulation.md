@@ -108,7 +108,8 @@ What runs (`src-tauri/src/pipeline_tests/sim.rs` + `ui/tests/sim/`):
   close, the Glance resize) is the browser's.
 - **Driver:** `ui/tests/sim/sim.spec.ts` plays the evening: menus (lobby,
   History, a scoreboard, Competitive), the Deathmatch, the Competitive match
-  In Game (Glance, a hidden enemy's profile, its request button), the next
+  In Game (Glance, a hidden enemy's profile, its request button, one of its
+  Recent matches in the small match window, R227), the next
   Agent Select (a `Hidden Player` profile). Each step leaves a screenshot in
   `ui/test-results/sim/shots/` and runs the layout checks (clipping,
   overlap, type, fonts, Live scrolling), the hidden-name check (no Riot ID of

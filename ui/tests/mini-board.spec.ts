@@ -42,7 +42,10 @@ for (const [w, h] of [
     await expect(m.getByText(/First half|overtime/)).toHaveCount(0);
     // The owner stands out; parties draw Live's spine (the demo: a duo with the owner, a trio on the other team).
     await expect(m.locator(".mrow.owner")).toHaveCount(1);
-    await expect(m.locator(".mrow.owner .tag-owner")).toHaveText("Profile");
+    await expect(m.locator(".mrow.owner .brk")).toHaveCount(4);
+    await expect(m.locator(".mrow.owner .owner-name")).toHaveCount(1);
+    // Players of the user's current match (the demo's In Game roster) have their names marked too.
+    expect(await m.locator(".now-name").count()).toBeGreaterThan(0);
     await expect(m.locator(".mrow .party-link")).toHaveCount(5);
     expect(await checkClipping(page)).toEqual([]);
     expect(await checkOverlap(page)).toEqual([]);

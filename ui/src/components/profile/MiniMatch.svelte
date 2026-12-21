@@ -3,8 +3,9 @@
   the profile drawer, laid out exactly like the Live match: the map box and the score on top, then one panel per team
   with the Live team strip and Live rows (party spine and portrait frame per group, portrait, name with the hidden-name
   rules, agent under it, rank), plus only the three things the user asked for: Kills, Deaths and Assists. The player
-  whose profile it is stands out (a light row, an off-white edge and a `Profile` tag); the user's own row, when they
-  played, carries Live's own-row look (red edge, light red tint, `You`). Close (×, the backdrop, Escape) returns to the
+  whose profile it is stands out (a lighter row, the name and the portrait box in the owner colour, corner brackets
+  around the box); a player also in the user's current live match has the name in its own colour; the user's own
+  row, when they played, carries Live's own-row look (red edge, light red tint, `You`). Close (×, the backdrop, Escape) returns to the
   profile, which never left. The data is a stored match (`match_details`, a DB read; names follow the scoreboard's
   rules, R150), in its own slot so a scoreboard under the drawer keeps its own.
 -->
@@ -20,7 +21,7 @@
   import { router } from "../../lib/router.svelte";
   import { agentName, isRankedTier, mapName } from "../../lib/meta";
   import { nameParts } from "../../lib/savedv2";
-  import { meta, miniMatch, now } from "../../lib/stores";
+  import { live, meta, miniMatch, now } from "../../lib/stores";
   import { tierColor, tierName } from "../../lib/theme";
   import { tip } from "../../lib/tooltip.svelte";
   import type { MatchTeamView, Result, ScoreRow } from "../../lib/types";
@@ -64,6 +65,9 @@
   });
   const owner = $derived(teams.flatMap((t) => t.players).find((p) => p.isFocus) ?? null);
   const ownerName = $derived(owner ? nameParts(owner.name, $meta).name : "Player");
+
+  /** Players of the user's current live match (the user aside): their names stand out here too. */
+  const inLive = $derived(new Set(($live?.players ?? []).filter((c) => !c.isSelf).map((c) => c.puuid)));
 
   const RES_COLOR = { win: "var(--win)", loss: "var(--loss)", draw: "var(--text-dim)" } as const;
   const num = (n: number | null) => (n === null ? "—" : String(n));
@@ -133,7 +137,9 @@
     </div>
     {#each t.players as p, j (p.puuid)}
       {@const m = marks[j]!}
-      <div class={["mrow", j % 2 === 0 && "alt", p.isFocus && !p.isSelf && "owner", p.isSelf && "mine"]}>
+      {@const isOwner = p.isFocus && !p.isSelf}
+      {@const nowToo = !isOwner && !p.isSelf && inLive.has(p.puuid)}
+      <div class={["mrow", j % 2 === 0 && "alt", isOwner && "owner", p.isSelf && "mine"]}>
         <div class="party-gutter">
           {#each m.through as th, k (k)}<span class="party-pass" aria-hidden="true" style:--party={th.color} style:--lane={th.lane}></span>{/each}
           {#if m.party}<span
@@ -146,13 +152,16 @@
             ></span>{/if}
         </div>
         <div class="identity">
-          <div class="portrait" class:party={!!m.party} style:--party={m.party?.color}>
-            {#if p.agentId}<img {@attach retryImg} src={assetUrl("agent", p.agentId)} alt="" />{/if}
+          <div class="pslot" class:owned={isOwner} use:tip={isOwner ? "The profile you opened" : ""}>
+            <div class="portrait" class:party={!!m.party} class:owner-box={isOwner && !m.party} style:--party={m.party?.color}>
+              {#if p.agentId}<img {@attach retryImg} src={assetUrl("agent", p.agentId)} alt="" />{/if}
+            </div>
+            {#if isOwner}<span class="brk tl"></span><span class="brk tr"></span><span class="brk bl"></span><span class="brk br"></span>{/if}
           </div>
           <div class="names">
-            <div class="name-line">
+            <div class={["name-line", isOwner && "owner-name", nowToo && "now-name"]} use:tip={nowToo ? "Also in your current match" : ""}>
               <PlayerName name={p.name} size="board" />
-              {#if p.isSelf}<span class="you">You</span>{:else if p.isFocus}<span class="tag-owner" use:tip={"The profile you opened"}>Profile</span>{/if}
+              {#if p.isSelf}<span class="you">You</span>{/if}
             </div>
             <div class="subline" data-ellipsis>{agentName($meta, p.agentId) ?? "—"}</div>
           </div>
@@ -409,12 +418,53 @@
     background: var(--row-alternate);
   }
 
-  /* The profile's owner: a lighter row and an off-white edge (one look, `Profile` tag, tooltip). */
+  /* The profile's owner (R227, user 2026-12-21): a lighter row, the name and the portrait box in the owner colour,
+     and corner brackets around the box. A party frame keeps its party colour; the brackets still mark the owner. */
+  .mini {
+    --owner: #b79cff;
+    --now: #ffb36b;
+  }
+
   .mrow.owner {
     background: var(--row-hover);
   }
 
-  .mrow.owner:before,
+  .pslot {
+    position: relative;
+    flex: none;
+    padding: 3px;
+    margin: -3px;
+  }
+
+  .portrait.owner-box {
+    border: 2px solid var(--owner);
+  }
+
+  .brk {
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    border: 0 solid var(--owner);
+    pointer-events: none;
+  }
+
+  .brk.tl { left: -2px; top: -2px; border-left-width: 2px; border-top-width: 2px; border-top-left-radius: 3px; }
+  .brk.tr { right: -2px; top: -2px; border-right-width: 2px; border-top-width: 2px; border-top-right-radius: 3px; }
+  .brk.bl { left: -2px; bottom: -2px; border-left-width: 2px; border-bottom-width: 2px; border-bottom-left-radius: 3px; }
+  .brk.br { right: -2px; bottom: -2px; border-right-width: 2px; border-bottom-width: 2px; border-bottom-right-radius: 3px; }
+
+  .owner-name :global(.n),
+  .owner-name :global(.t),
+  .owner-name :global(.eye) {
+    color: var(--owner);
+  }
+
+  /* A player who is also in the user's current live match: the name in its own colour (tooltip says why). */
+  .now-name :global(.n),
+  .now-name :global(.eye) {
+    color: var(--now);
+  }
+
   .mrow.mine:before {
     content: "";
     position: absolute;
@@ -476,16 +526,6 @@
     flex: none;
     color: var(--accent-text);
     font: 600 12px/1 var(--font);
-  }
-
-  /* Filled, not outlined: Live's outlined tag means "Saved". */
-  .tag-owner {
-    flex: none;
-    font: 600 12px/16px var(--font);
-    color: var(--bg, #0c0b0c);
-    background: var(--text-soft);
-    border-radius: 4px;
-    padding: 0 5px;
   }
 
   .subline {

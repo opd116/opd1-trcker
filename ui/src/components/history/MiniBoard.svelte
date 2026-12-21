@@ -5,7 +5,7 @@
   row: agent portrait, name (hidden-name rules through `PlayerName`), agent + MVP badge under it, rank, then the
   player's Kills, Deaths and Assists in their own columns, K/D and ACS. Both teams fit the 700×860 window without
   scrolling. The data is the same `match_details` view as the full scoreboard (a DB read; nothing new is asked of
-  Riot). The profiled player's row carries the accent edge, as on the full scoreboard.
+  Riot). The profiled player's row carries the accent edge; the user's own row (when they played) Live's light own-row tint and `YOU`.
 -->
 <script lang="ts">
   import { assetUrl } from "../../lib/assets";
@@ -61,7 +61,7 @@
       <span use:tip={ACS_TIP}>ACS</span>
     </div>
     {#each byAcs(t.players) as p, j (p.puuid)}
-      <div class={["mrow", j % 2 === 0 && "alt", (p.isFocus || p.isSelf) && "mark"]}>
+      <div class={["mrow", j % 2 === 0 && "alt", p.isFocus && !p.isSelf && "mark", p.isSelf && "self"]}>
         <div class="who">
           {#if p.agentId}<img {@attach retryImg} class="agent" src={assetUrl("agent", p.agentId)} alt="" />{:else}<div class="agent"></div>{/if}
           <div class="names">
@@ -288,6 +288,11 @@
 
   .mrow.alt {
     background: var(--row-alternate);
+  }
+
+  /* The user's own row, when they played in it: Live's own-row tint (R222); the edge stays the profiled player's. */
+  .mrow.self {
+    background: var(--accent-faint);
   }
 
   .mrow.mark:before {

@@ -1643,7 +1643,7 @@ Every ruling made while building OPD1 TRCKER, in number order (R1 to R176). Each
 - **Data and requests:** the match is already stored, so opening it is a DB read (`match_details`, its own UI slot). Names it lacks follow the scoreboard rule (asked only between matches; never a live-incognito player, R150). No new request.
 - **Why:** the user's answer to the open question (2026-12-21), then his notes on the first version the same day: like the Live match with only the three numbers added, small and as its own window, groups linked with Live's colours and lines, the profile's owner marked.
 - **Who:** the user; sizes and the owner mark's look are Claude's, from Live's tokens.
-- **Status:** active, waiting for the user's look approval (R226).
+- **Status:** active; the user approved the look (2026-12-21).
 
 ## User decisions index
 

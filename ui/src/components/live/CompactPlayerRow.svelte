@@ -46,7 +46,7 @@
       </div>
       <div class="subline">
         {#if row?.name.tag}<span class="tag">{row.name.tag}</span>{:else if row}<span use:tip={`Account level ${row.level ?? '—'}`}>{#if row.agent === undefined}<Shimmer w={44} h={10}/>{:else}{row.agent}{/if}</span>{/if}
-        {#if encounters}<span class="encounters" use:tip={{kv:row?.met?.tip ?? ''}} aria-label={row?.met?.aria}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 7a9 9 0 1 1-1 8M4 2v5h5"/><circle cx="12" cy="10" r="2.4"/><path d="M8 17a4 4 0 0 1 8 0"/></svg>{encounters}</span>{/if}
+        {#if encounters}<span class="encounters" use:tip={row?.met?.tip ?? ''} aria-label={row?.met?.aria}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 7a9 9 0 1 1-1 8M4 2v5h5"/><circle cx="12" cy="10" r="2.4"/><path d="M8 17a4 4 0 0 1 8 0"/></svg>{encounters}</span>{/if}
       </div>
     </div>
   </div>

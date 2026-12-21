@@ -249,10 +249,10 @@ describe("row fields", () => {
     expect(partySpans([m("x", 3), m("y", 3), m("z", 0), m("w", 0)]).map((x) => x.lane)).toEqual([0, 0]);
   });
 
-  it("encounters badge (key/value tooltip), saved bookmark and note", () => {
+  it("encounters badge (`N with · M against` tooltip), saved bookmark and note", () => {
     const c = card({ encounters: { with: 1, against: 3 } });
     const r = rowView(c, 0, [c], ctx({ marks: { saved: ["p1"], notes: { p1: "Entry every round" }, notSmurf: [] } }));
-    expect(r.met?.tip).toBe("Played before\nWith you|1\nAgainst you|3");
+    expect(r.met?.tip).toBe("1 with · 3 against");
     expect(r.saved).toBe(true);
     expect(r.note).toBe("Entry every round");
     expect(rowView(card({ isSelf: true, encounters: { with: 2, against: 0 } }), 0, [], ctx()).met).toBeNull();

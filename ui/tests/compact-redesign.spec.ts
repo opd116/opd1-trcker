@@ -480,7 +480,7 @@ test('a hidden player\'s agent line is a skeleton, not —, while the asset tabl
   }
 });
 
-test('the Glance encounter tooltip shows its with / against pairs, not raw separators', async ({ page }) => {
+test('the Glance encounter tooltip reads `N with · M against`', async ({ page }) => {
   await page.setViewportSize({ width: 420, height: 420 });
   await openScene(page, 'ingame', { glance: '1' }, { clock: 'manual' });
   const met = page.locator('#app svg.met').first();
@@ -492,8 +492,7 @@ test('the Glance encounter tooltip shows its with / against pairs, not raw separ
   await page.clock.runFor(460);
   const tip = page.locator('#tooltip');
   await expect(tip).toHaveCount(1);
-  await expect(tip).toContainText('With you');
-  await expect(tip).not.toContainText('|');
+  await expect(tip).toHaveText(/^\d+ with · \d+ against$/);
 });
 
 for (const size of [{width:700,height:860},{width:680,height:760}]) {

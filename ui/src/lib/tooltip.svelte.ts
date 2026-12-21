@@ -6,7 +6,6 @@
 //
 // Variants, by attribute (as in the design):
 //   data-tip-img="<src>" [+ data-tip-color]  36px image beside a bold first line (coloured), the rest under it
-//   data-tip-kv                               "Title\nkey|value\nkey|value": a title over a two-column grid
 //   data-tip-wl="w,l"                         a W/L bar (data-tip must still be non-empty)
 
 /** The trigger's box at fire time, in viewport coordinates. */
@@ -15,7 +14,6 @@ export type TipAnchor = { left: number; top: number; width: number; bottom: numb
 export type TipView =
   | { kind: "text"; text: string; anchor: TipAnchor }
   | { kind: "img"; text: string; img: string; color: string | null; head: string; sub: string; anchor: TipAnchor }
-  | { kind: "kv"; text: string; head: string; rows: [string, string][]; anchor: TipAnchor }
   | { kind: "wl"; text: string; w: number; l: number; anchor: TipAnchor };
 
 /** The tip on screen, or null. */
@@ -32,8 +30,6 @@ export type TipArg =
   | { text: string; ifCut: string }
   /** Image variant: `img` beside the bold first line of `text` (in `color`), the other lines under it. */
   | { text: string; img: string; color?: string | null }
-  /** Key/value variant: "Title\nkey|value\nkey|value". */
-  | { kv: string }
   /** W/L bar variant: wins and losses. `text` is what a screen reader hears (default "{w} wins, {l} losses"). */
   | { wl: readonly [number, number] | string; text?: string };
 
@@ -108,19 +104,6 @@ export function tipView(el: Pick<Element, "getAttribute">, text: string, anchor:
   if (img) {
     const [head = "", ...rest] = text.split("\n");
     return { kind: "img", text, img, color: el.getAttribute("data-tip-color") || null, head, sub: rest.join("\n"), anchor };
-  }
-  if (el.getAttribute("data-tip-kv") !== null) {
-    const [head = "", ...rows] = text.split("\n");
-    return {
-      kind: "kv",
-      text,
-      head,
-      rows: rows.map((r) => {
-        const i = r.indexOf("|");
-        return (i < 0 ? [r, ""] : [r.slice(0, i), r.slice(i + 1)]) as [string, string];
-      }),
-      anchor,
-    };
   }
   const wlAttr = el.getAttribute("data-tip-wl");
   if (wlAttr) {
@@ -250,21 +233,18 @@ export function attachTooltips(root: HTMLElement): () => void {
   };
 }
 
-const TIP_ATTRS = ["data-tip", "data-tip-ov", "data-tip-cut", "data-tip-img", "data-tip-color", "data-tip-kv", "data-tip-wl"];
+const TIP_ATTRS = ["data-tip", "data-tip-ov", "data-tip-cut", "data-tip-img", "data-tip-color", "data-tip-wl"];
 
 /**
  * `use:tip={text}`, or an options form: `{ text, overflowOnly: true }`, `{ text, ifCut }`, `{ text, img, color }`,
- * `{ kv }`, `{ wl: [w, l] }`. It only sets attributes; the engine does the rest. An empty text leaves an empty
+ * `{ wl: [w, l] }`. It only sets attributes; the engine does the rest. An empty text leaves an empty
  * `data-tip`, which shows nothing (and, as in the design, shadows an outer trigger).
  */
 export function tip(node: Element, arg: TipArg): { update(a: TipArg): void; destroy(): void } {
   const set = (a: TipArg) => {
     const attrs: Record<string, string> = {};
     if (typeof a === "string") attrs["data-tip"] = a;
-    else if ("kv" in a) {
-      attrs["data-tip"] = a.kv;
-      attrs["data-tip-kv"] = "";
-    } else if ("wl" in a) {
+    else if ("wl" in a) {
       const [w, l] = typeof a.wl === "string" ? a.wl.split(",").map(Number) : a.wl;
       attrs["data-tip"] = a.text ?? `${w} wins, ${l} losses`;
       attrs["data-tip-wl"] = `${w},${l}`;

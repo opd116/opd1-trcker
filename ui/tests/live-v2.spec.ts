@@ -98,7 +98,7 @@ test("tooltips: peak (with its tier image), played before (key/value), party, wi
   expect(await tipText(page)).toMatch(/Ascendant|Immortal|Radiant|Diamond|Platinum/);
   expect(await tipText(page)).toMatch(/1mo ago|This act/);
   await hover("main [data-row] .encounters");
-  expect(await tipText(page)).toMatch(/^Played before\nWith you\n\d+\nAgainst you\n\d+$/);
+  expect(await tipText(page)).toMatch(/^\d+ with · \d+ against$/);
   await hover("main [data-row] .party-link");
   expect(await tipText(page)).toMatch(/^(Probably q|Q)ueued together\n/);
   await hover("main [data-row] .win .reading");

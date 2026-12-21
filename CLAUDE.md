@@ -39,6 +39,7 @@ The name is spelled `OPD1 TRCKER` on purpose. Never "correct" it to TRACKER.
 | R225 | 2026-12-17 | active | Net RR = how far the rank moved (RR after the newest update less RR before the oldest), not the sum of Riot's per-match changes: Comp act card, session, History day pill |
 | R226 | 2026-12-17 | active | Changes to what the tracker can know or to its design/look go to the user first with screenshots; every other fix merges by itself once simulator, tests, CI and rules review pass |
 | R227 | 2026-12-21 | active | Another player's Recent matches open a small window over the profile laid out like the Live match: Live rows with party spines from the match's partyId, K · D · A only, profile owner marked; own matches and other entry points keep the full scoreboard |
+| R228 | 2026-12-21 | active | Rules follow the app: Last 5 = streak arrow + tooltip, party tooltip `Queued together` / `Probably queued together` + names, Peak `V26 A4 · 1mo ago`; the encounters tooltip changes to the rule `1 with · 0 against` |
 
 
 ## Working with the user
@@ -93,16 +94,16 @@ The name is spelled `OPD1 TRCKER` on purpose. Never "correct" it to TRACKER.
 - Account Level
 - Current Rank: icon + tier name + exact RR. When Riot's MMR request gives no answer, the rank comes from the player's stored competitive updates (exact RR) then from the tier the pregame / party answer carries for the player (RR shows `—`, shown at once, R161), or, failing that, from the tier of a stored current-act match (RR shows `—`) (R154, user 2026-09-30).
 - Previous Act Rank: icon + tier name (`—` if none)
-- Peak Rank: icon + tier name + the act it was reached in (`V26 A4 · 1mo`, `E9 A3 · 1y`); time is since that act ended, not the day the peak was hit. Current act → `This Act`. Hover shows the full act name and dates (the design's tooltip shows dates only — add the act name). If the peak tier was reached in several acts, show the most recent (R7).
+- Peak Rank: icon + tier name + the act it was reached in (`V26 A4 · 1mo ago`, `E9 A3 · 1y ago`, R207/R228); time is since that act ended, not the day the peak was hit. Current act → `This act`. Hover shows the full act name and dates (the design's tooltip shows dates only — add the act name). If the peak tier was reached in several acts, show the most recent (R7).
 - K/D and HS% from the last 5 Competitive matches
 - Current-act Win Rate
-- Last 5 Competitive results as W / L / D markers only, oldest → newest left to right. The newest (rightmost) is emphasised as in the design. With fewer than 5 matches, empty dashed slots sit on the left. RR change and time since are on hover.
+- Last 5 Competitive results (R228): no W / L / D squares on the row. A streak arrow beside Win% (`↑2` won, `↓3` lost) shows from 2 same results in a row (a draw ends it); its tooltip says `Won/Lost the last N matches` and lists the last 5, oldest first.
 - Agent **head icon** (`displayIcon`) only after the agent is locked (hovering doesn't count — R99). Never show a placeholder agent.
 
 **Card indicators** (one meaning, one look, each explained by a tooltip; no visible legend):
 - Outline around the card = the user's own card.
 - (R222, user's choice A) 3px red left edge + light red tint = the user's own row and their own party members' rows (Glance: the own-row tint and red border on the same rows).
-- Solid left party spine with small arrows into the portraits + party-coloured portrait frame = detected party (R208, R209: solid for likely and confirmed alike). Tooltip `Party · likely` / `Party · confirmed`.
+- Solid left party spine with small arrows into the portraits + party-coloured portrait frame = detected party (R208, R209: solid for likely and confirmed alike). Tooltip `Queued together` (confirmed) / `Probably queued together` (likely), then the group's names (R228).
 - ⟲ + count = past competitive matches with the user (see Encounters).
 - Eye-off icon + dotted-underlined name + tag = hidden player's name remembered by the DB, from any source (R145). The tooltip names the source: `Hidden name · known from your match` or `Hidden name · known from a past match`, each + map · date; `Hidden name · seen before` + date only.
 - Eye-off icon + italic agent name = hidden name. Tooltip `Hidden name`.
@@ -139,7 +140,7 @@ Match History, Settings (empty for now), Saved players with notes, Skins, ASCII 
 - **No status text or badges** beyond what the design shows (R191: the lost banner, the error and waiting screens, the queue timer; a status dot remains only in Glance). The title bar no longer carries the connection pill (R205). No "BETA", "Saved data", "refresh unavailable".
 - Loading uses neutral skeleton shapes with no text. Missing values show `—`.
 - Put extra detail behind hover tooltips instead of adding visible text.
-- Stat scope is not printed on screen (no "Last 5 comp" / "This Act" headings). Each stat's tooltip names its scope: K/D and HS% → "Last 5 competitive"; Win% → "This act · W · L · games"; last 5 → per-match tooltip. The Peak label `This Act` stays.
+- Stat scope is not printed on screen (no "Last 5 comp" / "This Act" headings). Each stat's tooltip names its scope: K/D and HS% → "Last 5 competitive"; Win% → "This act · W · L · games"; last 5 → the streak arrow's tooltip. The Peak label `This act` stays.
 - The `docs/refs/` screenshots are the *content* reference only. The user dislikes their fonts and number/label arrangement.
 - **Verify every screen before showing the user.** Render it at 700×860, 680×760 and (Live) Glance 420×420 in a headless browser, screenshot it, and check for overlap, clipping, and unwanted scrollbars.
 - Fonts are bundled locally (latin-subset woff2, only weights used). No runtime requests to Google Fonts or any CDN; images go through the Rust img cache (CSP stays strict).
@@ -184,7 +185,7 @@ Match History, Settings (empty for now), Saved players with notes, Skins, ASCII 
 
 **Encounters:**
 - Count every past **competitive** match shared with the user, with or against (user 2026-09-30, R156). Deathmatch and other queues do not count; party detection still uses any mode.
-- The card shows ⟲ + count only when the count is above 0. Hover: `N with · M against`.
+- The card shows ⟲ + count only when the count is above 0. Hover: `N with · M against` (e.g. `1 with · 0 against`, plain text, Live and Glance; R228).
 - Player Details lists shared matches as the design shows them (map, date, side, both players' agent + rank), with the result from the user's side under the header `Your result`. Clicking a row opens Match Details.
 - **The user and their own party members get no party spine and no encounter badge.**
 

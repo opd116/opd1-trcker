@@ -47,7 +47,7 @@ test.describe("player_details that fails", () => {
     await settle(page);
     await expect(dialog(page)).toHaveAttribute("aria-label", "Mara profile");
     // Real data, not the settled state: her encounters with the user are there.
-    await expect(dialog(page).getByRole("button", { name: /Open scoreboard$/ })).toHaveCount(3);
+    await expect(dialog(page).locator('[aria-label="Encounters"] [data-row]')).toHaveCount(3);
     expect(errors.filter((e) => e.includes("player_details failed"))).toEqual([]); // the retry worked: nothing to log
   });
 

@@ -1636,6 +1636,14 @@ Every ruling made while building OPD1 TRCKER, in number order (R1 to R176). Each
 - **Why:** the user's own words (2026-12-17), relayed from his chat; the same message approved merging PR 29 (R225).
 - **Status:** active.
 
+### R227 - Another player's Recent matches open a small Live-style board (2026-12-21)
+
+- **What:** in the profile drawer, a click on a row of ANOTHER player's Recent matches opens that match as a small board laid out like the Live match (`MiniBoard`, `router.matchMini`): the Live header (map box, result, score, mode / date / duration, halves), then one compact panel per team with the Live team strip (team name and score, then `Rank · K · D · A · K/D · ACS`) and 5 rows of 50px (agent portrait, name under the hidden-name rules, agent and MVP badge, rank, Kills, Deaths and Assists each in its own column). Both teams fit the 700×860 window without scrolling; the profiled player's row has the 3px accent edge. Back (and Escape) returns to the profile. The user's own Recent matches, encounters, History, Competitive and the recap keep the full scoreboard.
+- **Data and requests:** the same `match_details` view as the full scoreboard; the recent matches are already stored, so opening one is a DB read. Names it lacks follow the existing scoreboard rule (asked only between matches; never a live-incognito player, R150).
+- **Why:** the user's answer to the open question (2026-12-21): yes, open it, arranged like the Live match so it is calm and not messy, small, and with each player's kills, deaths and assists.
+- **Who:** the user; the exact columns and sizes are Claude's, from the Live roster's tokens.
+- **Status:** active, waiting for the user's look approval (R226).
+
 ## User decisions index
 
 Each row is a dated block of `docs/requirements-raw.md`, in file order. That file is the source of truth for the user's wishes; never reword it, only append supersession markers.
@@ -1671,3 +1679,4 @@ Each row is a dated block of `docs/requirements-raw.md`, in file order. That fil
 | 2026-12-15 | `2026-12-15 — إلغاء اقتراحات 2 و3 و4 و7 و8 (R223)` | Suggestions 2, 3, 4, 7, 8 cancelled for good; the user will plan them himself if wanted (R223). |
 | 2026-12-15 | `2026-12-15 — محاكاة مباراة حية من الملفات المحفوظة (R224)` | A saved mechanism that tests the whole app as in a live match from the user's captures, used as they are; relied on instead of real use (R224). |
 | 2026-12-17 | `2026-12-17 — الدمج التلقائي وإيش يرجع للمستخدم (R226)` | Changes to what the tracker can know or to its look go to the user first with pictures; everything else merges by itself after the simulator, tests and CI pass; PR 29 merged (R226). |
+| 2026-12-21 | `2026-12-21 — مباريات اللاعب الأخيرة تفتح لوحة مصغرة (R227)` | Another player's Recent matches open the match as a small board laid out like the Live match, with K, D and A per player (R227). |

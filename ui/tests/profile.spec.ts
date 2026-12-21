@@ -45,9 +45,10 @@ test("another player: name, header actions, encounters, loadout, maps, recent ro
   await expect(d.getByText("LOADOUT")).toBeVisible();
   await expect(d.getByText("Reaver Vandal")).toBeVisible();
   await expect(d.getByText("RECENT MATCHES")).toBeVisible();
-  // Another player's recent rows are not links: the only row buttons are the encounters.
-  const encounters = await d.getByRole("button", { name: /Open scoreboard$/ }).count();
-  expect(encounters).toBe(3);
+  // R227: another player's recent rows open the match too (the small board), next to the 3 encounters.
+  const recent = await d.locator(".rm .row.link").count();
+  expect(recent).toBeGreaterThan(0);
+  expect(await d.locator('[aria-label="Encounters"] [data-row]').count()).toBe(3);
   // Nothing scrolls sideways.
   const overflow = await d.evaluate((el) => (el.lastElementChild as HTMLElement).scrollWidth - (el.lastElementChild as HTMLElement).clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);

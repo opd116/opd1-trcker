@@ -1,4 +1,13 @@
-# Current handoff — 2026-12-18
+# Current handoff — 2026-12-21
+
+## Small board for another player's Recent matches (R227) - 2026-12-21
+
+- **User request:** the open question answered: yes, another player's Recent matches should open the match, arranged like the Live match (calm, not messy), small, with each player's kills, deaths and assists.
+- **Done (branch `claude/project-thread-va7cpx`):** `ui/src/components/history/MiniBoard.svelte` (Live-style header + one compact panel per team: Rank, K, D, A, K/D, ACS; 50px rows; the profiled player's row has the accent edge); `Scoreboard.svelte` shows it when `router.matchMini`; `openMatch(.., { mini })`; `RecentTable.svelte` makes every row a link (`mini: !isSelf`). The user's own rows, encounters, History, Competitive and the recap keep the full scoreboard. No Rust change; opening a stored match is a DB read.
+- **Tests:** new `ui/tests/mini-board.spec.ts` (700×860 and 680×760: two panels, ten rows, the headings, clipping/overlap, no scrolling at 700×860, Back reopens the drawer; own match keeps the full board); router unit test for the flag; `profile.spec.ts` and `polish.spec.ts` now count encounter rows by their panel (recent rows are buttons too now). Simulator: new step `10-ingame-recent-match` (a hidden enemy's recent match In Game, Live checks + R150).
+- **Verification (local, Linux):** svelte-check 0/0; Vitest 727; Playwright 380 passed / 37 skipped (visual, CI-only); UI build within budget; `npm --prefix ui run sim` green (169 Riot calls, no R150 leak).
+- **Waiting:** the user's look approval (R226: a look change). Compact references that show another player's recent rows gain the row chevron, so they are regenerated in CI on purpose.
+
 
 ## "More hidden names than before?" - 2026-12-18
 

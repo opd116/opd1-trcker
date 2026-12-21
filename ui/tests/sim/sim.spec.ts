@@ -153,6 +153,14 @@ test("a real evening, played back through the whole app", async ({ page }) => {
   await more.click();
   await expect(dialog.locator("button.more[aria-busy='true']")).toHaveCount(0, { timeout: 120_000 });
   await shot("ingame-profile-after-request");
+  // R227: one of that player's Recent matches opens the small board laid out like the Live match (both teams, K, D
+  // and A, no scrolling); Back returns to the profile.
+  await dialog.locator(".rm .row.link").first().click();
+  await expect(page.locator("main .mteam")).toHaveCount(2);
+  await expect(page.locator('main .match[aria-busy="false"]')).toHaveCount(1);
+  await shot("ingame-recent-match", { live: true });
+  await back(page).click();
+  await expect(dialog).toBeVisible();
 
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);

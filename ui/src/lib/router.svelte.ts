@@ -31,6 +31,11 @@ export const router = $state<{
   /** The player whose perspective the scoreboard takes (`match_details`' `focusPuuid`). */
   matchFocus: string | null;
   matchFrom: MatchFrom | null;
+  /**
+   * R227: the scoreboard was opened from another player's Recent matches in the drawer: it shows as the small board laid
+   * out like the Live match (`MiniBoard`), not the full History scoreboard.
+   */
+  matchMini: boolean;
   encFrom: EncFrom | null;
   /** The puuid of the open profile drawer. */
   profile: string | null;
@@ -47,6 +52,7 @@ export const router = $state<{
   matchId: null,
   matchFocus: null,
   matchFrom: null,
+  matchMini: false,
   encFrom: null,
   profile: null,
   lastProfile: null,
@@ -162,6 +168,7 @@ function dropMatch(): void {
   router.matchId = null;
   router.matchFocus = null;
   router.matchFrom = null;
+  router.matchMini = false;
   router.encFrom = null;
   matchSlot.close();
   closeMatch(id).catch((err: unknown) => reportError("match close", err));
@@ -176,7 +183,7 @@ function dropMatch(): void {
 let matchByKeyboard = false;
 export const matchOpenedByKeyboard = (): boolean => matchByKeyboard;
 
-export function openMatch(matchId: string, opts: { from: MatchFrom; focusPuuid: string; encFrom?: EncFrom }): void {
+export function openMatch(matchId: string, opts: { from: MatchFrom; focusPuuid: string; encFrom?: EncFrom; mini?: boolean }): void {
   hideTip();
   cardOpenGuard.arm();
   matchByKeyboard = activeElement()?.matches(":focus-visible") ?? false;
@@ -194,6 +201,7 @@ export function openMatch(matchId: string, opts: { from: MatchFrom; focusPuuid: 
   router.matchId = matchId;
   router.matchFocus = opts.focusPuuid;
   router.matchFrom = opts.from;
+  router.matchMini = opts.mini === true;
   router.encFrom = encFrom;
   matchSlot
     .open(matchId, (id) => getMatchDetails(id, opts.focusPuuid), {

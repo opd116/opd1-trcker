@@ -7,7 +7,8 @@
   `match_details` when the match opened); a `match` event replaces it in place (names that arrived later).
   Ported from the old Match page: hidden names (the backend's DisplayName), `—` for a player without a stats row (the
   rank icon stays), a no-team mode (Deathmatch) as one `Players` block, and the settled-empty view (`emptyMatch`, no
-  teams). The design's party gutter is kept as empty space: `match_details` has no party field.
+  teams). Opened from another player's Recent matches (`router.matchMini`, R227), the hero and tables give way to
+  `MiniBoard`, the small board laid out like the Live match. The design's party gutter is kept as empty space: `match_details` has no party field.
 -->
 <script lang="ts">
   import { matchHistory } from "../../lib/api";
@@ -28,6 +29,7 @@
   import { reportError } from "../../lib/uilog";
   import Skel from "../Skel.svelte";
   import { cachedRow } from "./cache";
+  import MiniBoard from "./MiniBoard.svelte";
   import PlayerName from "./PlayerName.svelte";
 
   let { matchId }: { matchId: string } = $props();
@@ -213,7 +215,9 @@
     {#if crumb}<span class="crumb">{crumb}</span>{/if}
   </div>
 
-  {#if view}
+  {#if router.matchMini}
+    <MiniBoard {view} {teamLabel} {mvp} />
+  {:else if view}
     <div class="hero">
       {#if view.mapId}<img {@attach retryImg} class="splash" src={assetUrl("mapSplash", view.mapId)} alt="" />{/if}
       <div class="shade"></div>

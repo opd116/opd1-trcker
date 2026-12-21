@@ -170,6 +170,7 @@ const p = (puuid: string, acs: number | null, over: Partial<ScoreRow> = {}): Sco
   hsPct: null,
   isSelf: false,
   isFocus: false,
+  party: null,
   ...over,
 });
 

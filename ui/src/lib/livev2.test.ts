@@ -395,6 +395,7 @@ describe("recap", () => {
     hsPct: 0.2,
     isSelf: false,
     isFocus: false,
+    party: null,
     ...o,
   });
   const view: MatchDetailsView = {

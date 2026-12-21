@@ -605,6 +605,11 @@ pub struct ScoreRow {
     pub hs_pct: Option<f32>,
     pub is_self: bool,
     pub is_focus: bool,
+    /// R227: the player's party in this match, as a small number (0, 1, …)
+    /// shared by everyone who queued together; `None` for a solo player (no
+    /// other row with the same non-empty match-details `partyId`). The id
+    /// itself never leaves Rust.
+    pub party: Option<u8>,
 }
 
 // ---------------------------------------------------------------------

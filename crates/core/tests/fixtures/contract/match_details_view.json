@@ -25,6 +25,7 @@
               "name": "Ally",
               "tag": "TAG"
             },
+            "party": 0,
             "puuid": "ally",
             "tier": 15
           },
@@ -43,6 +44,7 @@
               "name": "Me",
               "tag": "TAG"
             },
+            "party": 0,
             "puuid": "puuid-self",
             "tier": 15
           }
@@ -72,6 +74,7 @@
               "source": "ownMatch",
               "tag": "ENEMY"
             },
+            "party": null,
             "puuid": "enemy-1",
             "tier": 15
           },
@@ -90,6 +93,7 @@
               "name": "Friend",
               "tag": "FR1"
             },
+            "party": null,
             "puuid": "enemy-2",
             "tier": 15
           },
@@ -107,6 +111,7 @@
               "agentId": "agent-enemy-3",
               "kind": "hiddenAgent"
             },
+            "party": null,
             "puuid": "enemy-3",
             "tier": null
           }
@@ -146,6 +151,7 @@
               "source": "otherMatch",
               "tag": "ENEMY"
             },
+            "party": null,
             "puuid": "dm-2",
             "tier": null
           },
@@ -164,6 +170,7 @@
               "name": "Three",
               "tag": "TAG"
             },
+            "party": null,
             "puuid": "dm-3",
             "tier": null
           },
@@ -182,6 +189,7 @@
               "name": "One",
               "tag": "TAG"
             },
+            "party": null,
             "puuid": "dm-1",
             "tier": null
           }

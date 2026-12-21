@@ -346,3 +346,9 @@ export const openDetails = detailsSlot();
  * agent names in place. Same reasons as `openDetails` for living here.
  */
 export const openMatch = matchSlot();
+
+/**
+ * R227: the small match window over the profile drawer (another player's Recent matches). Its own slot, so a
+ * scoreboard under the drawer keeps its own; the `match` listener feeds both.
+ */
+export const miniMatch = matchSlot();

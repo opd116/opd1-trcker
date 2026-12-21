@@ -418,7 +418,7 @@ function scoreRow(o: RowIn): ScoreRow {
   const acs = acsOf(kills, assists);
   return {
     puuid: o.puuid, name: { ...o.name }, agentId: AG[o.agent], tier: o.tier, kills, deaths, assists, acs,
-    adr: Math.round(acs * 0.64), hsPct: o.hs / 100, isSelf: !!o.isSelf, isFocus: !!o.isFocus,
+    adr: Math.round(acs * 0.64), hsPct: o.hs / 100, isSelf: !!o.isSelf, isFocus: !!o.isFocus, party: null,
   };
 }
 
@@ -486,6 +486,10 @@ function matchOf(r: Raw, d: Recent, matchId: string): MatchDetailsView {
   const others = POOL.map((_, j) => j).filter((j) => poolPuuid(j) !== PUUID[r.id]);
   const a = [focus, ...others.slice(0, 4).map((j) => scoreRow(poolRow(j)))];
   const b = others.slice(4, 9).map((j) => scoreRow(poolRow(j)));
+  // R227: the focus player queued with one teammate; three of the other team queued together.
+  a[0]!.party = 0;
+  a[2]!.party = 0;
+  for (const k of [0, 2, 3]) b[k]!.party = 1;
   return {
     matchId, mapId: MAPS[d.map], queueId: "competitive", startMs: d.startMs, durationMs: d.durationMs,
     perspective: r.self ? "self" : "focus", teams: teamsOf(a, b, d.rounds, d.letter),

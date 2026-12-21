@@ -28,6 +28,7 @@
   import Maps from "./Maps.svelte";
   import Mates from "./Mates.svelte";
   import RankCard from "./RankCard.svelte";
+  import MiniMatch from "./MiniMatch.svelte";
   import RecentTable from "./RecentTable.svelte";
 
   let { puuid }: { puuid: string } = $props();
@@ -132,6 +133,19 @@
 
   // ── save + note popover (prototype 975–985, `onSave` / `unsave`) ──────────────
   let noteOpen = $state(false);
+  /** R227: the small match window open over the drawer (another player's recent match), by match id. */
+  let mini = $state<{ matchId: string; puuid: string } | null>(null);
+  let miniOpener: HTMLElement | null = null;
+  function openMini(matchId: string) {
+    miniOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    mini = { matchId, puuid };
+  }
+  function closeMini() {
+    mini = null;
+    const back = miniOpener;
+    miniOpener = null;
+    void tick().then(() => (back?.isConnected ? back : panel)?.focus({ preventScroll: true }));
+  }
   /** Saved by this very click: the popover's × reads Cancel and also undoes what was typed in it. */
   let fresh = $state(false);
   /** The note before that save: an unsave keeps a player's note, so Cancel puts it back rather than clearing it. */
@@ -183,6 +197,7 @@
   $effect(() => {
     void puuid;
     noteOpen = false;
+    mini = null;
     fresh = false;
     scrolled = false;
     if (body) body.scrollTop = 0;
@@ -194,7 +209,8 @@
   function panelKey(e: KeyboardEvent) {
     if (e.key === "Escape") {
       e.stopPropagation();
-      if (noteOpen) closeNote();
+      if (mini) closeMini();
+      else if (noteOpen) closeNote();
       else closeProfile();
       return;
     }
@@ -227,6 +243,7 @@
   function windowKey(e: KeyboardEvent) {
     if (e.key !== "Escape" || e.defaultPrevented) return;
     e.preventDefault();
+    if (mini) return closeMini();
     if (noteOpen) closeNote();
     else closeProfile();
   }
@@ -530,7 +547,7 @@
           <Mates mates={details ? details.topTeammates : null} live={$live} {party} {isSelf} />
         </section>
         <section bind:this={recentEl} class="section map-section recent-section" aria-label="Recent matches">
-          <RecentTable rows={details ? details.recent : null} {extras} {isSelf} {puuid} />
+          <RecentTable rows={details ? details.recent : null} {extras} {isSelf} {puuid} onmini={openMini} />
         </section>
         <section bind:this={mapsEl} class="section map-section maps-section" aria-label="Map performance">
           <span class="mlabel">MAP PERFORMANCE</span>
@@ -542,6 +559,7 @@
       </div>
     </div>
   </div>
+  {#if mini}{#key mini.matchId}<MiniMatch matchId={mini.matchId} focus={mini.puuid} onclose={closeMini} />{/key}{/if}
 </div>
 
 <style>

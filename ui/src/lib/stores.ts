@@ -1,7 +1,7 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { derived, get, readable, writable } from "svelte/store";
 import { myStats, tauriBridge } from "./api";
-import { loadMeta, openDetails, openMatch, startLive, startMyStats } from "./boot";
+import { loadMeta, miniMatch, openDetails, openMatch, startLive, startMyStats } from "./boot";
 import { backFromMatch, closeProfile, onStage, setLiveCardLookup, startPage } from "./router.svelte";
 import { hideTip } from "./tooltip.svelte";
 import type { LiveState, MatchDetailsView, Meta, MyStats, PlayerDetails, Stage } from "./types";
@@ -105,7 +105,7 @@ export const meta = writable<Meta | null>(null);
 export { openDetails };
 
 /** The Match Details currently open (boot.ts: the Match page opens it, a `match` event replaces it, leaving closes it). */
-export { openMatch };
+export { miniMatch, openMatch };
 
 /**
  * The latest `match` event (R150: the open match rebuilt with names that arrived). The recap is not the router's open
@@ -217,6 +217,7 @@ export async function startFeeds(): Promise<void> {
     tauriBridge
       .listen<MatchDetailsView>("match", (e) => {
         openMatch.event(e.payload);
+        miniMatch.event(e.payload);
         matchEvents.set(e.payload);
       })
       .catch(failed("match event")),

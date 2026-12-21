@@ -751,8 +751,15 @@ fn match_views_value() -> Value {
             team("Red", false, 11, Some(4)),
         ],
         players: vec![
-            player("puuid-self", "Red", "Me", 4_800),
-            player("ally", "Red", "Ally", 6_000),
+            // R227: the user and the ally queued together (group 0).
+            MatchPlayer {
+                party_id: Some("party-red".into()),
+                ..player("puuid-self", "Red", "Me", 4_800)
+            },
+            MatchPlayer {
+                party_id: Some("party-red".into()),
+                ..player("ally", "Red", "Ally", 6_000)
+            },
             player("enemy-1", "Blue", "Secret", 7_200),
             player("enemy-2", "Blue", "", 3_600),
             no_stats,
@@ -1340,7 +1347,7 @@ fn wire_keys_are_the_ones_spec_7_1_spells() {
         keys(&views[0]["teams"][0]["players"][0]),
         spec(&[
             "puuid", "name", "agentId", "tier", "kills", "deaths", "assists", "acs", "adr",
-            "hsPct", "isSelf", "isFocus"
+            "hsPct", "isSelf", "isFocus", "party"
         ])
     );
 

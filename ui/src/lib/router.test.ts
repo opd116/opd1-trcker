@@ -44,7 +44,6 @@ describe("router state", () => {
       matchId: null,
       matchFocus: null,
       matchFrom: null,
-      matchMini: false,
       encFrom: null,
       profile: null,
       lastProfile: null,
@@ -208,17 +207,6 @@ describe("match scoreboard", () => {
     expect(router).toMatchObject({ screen: "comp", matchId: null, profile: "p1", encFrom: null });
     expect(api.closeMatch).toHaveBeenCalledWith("m1");
     expect(get(matchSlot)).toBeNull();
-  });
-
-  it("R227: another player's recent match opens the small board; the flag ends with the scoreboard", () => {
-    go("live");
-    openProfile("p1");
-    openMatch("m1", { from: "profile", focusPuuid: "p1", mini: true });
-    expect(router).toMatchObject({ screen: "history", matchId: "m1", matchMini: true });
-    backFromMatch();
-    expect(router).toMatchObject({ screen: "live", matchId: null, matchMini: false, profile: "p1" });
-    openMatch("m2", { from: "profile", focusPuuid: "me" });
-    expect(router.matchMini).toBe(false);
   });
 
   it("recap / lastMatch → Live, comp → Competitive, history → the History list", () => {

@@ -6,7 +6,9 @@
 - **Done (branch `claude/project-thread-va7cpx`):** `ui/src/components/history/MiniBoard.svelte` (Live-style header + one compact panel per team: Rank, K, D, A, K/D, ACS; 50px rows; the profiled player's row has the accent edge); `Scoreboard.svelte` shows it when `router.matchMini`; `openMatch(.., { mini })`; `RecentTable.svelte` makes every row a link (`mini: !isSelf`). The user's own rows, encounters, History, Competitive and the recap keep the full scoreboard. No Rust change; opening a stored match is a DB read.
 - **Tests:** new `ui/tests/mini-board.spec.ts` (700×860 and 680×760: two panels, ten rows, the headings, clipping/overlap, no scrolling at 700×860, Back reopens the drawer; own match keeps the full board); router unit test for the flag; `profile.spec.ts` and `polish.spec.ts` now count encounter rows by their panel (recent rows are buttons too now). Simulator: new step `10-ingame-recent-match` (a hidden enemy's recent match In Game, Live checks + R150).
 - **Verification (local, Linux):** svelte-check 0/0; Vitest 727; Playwright 380 passed / 37 skipped (visual, CI-only); UI build within budget; `npm --prefix ui run sim` green (169 Riot calls, no R150 leak).
-- **Waiting:** the user's look approval (R226: a look change). Compact references that show another player's recent rows gain the row chevron, so they are regenerated in CI on purpose.
+- **Rules review:** two findings fixed in `ab82c08` (the user's own row gets Live's own-row tint, the accent edge stays the profiled player's; focus-ring targets encounter and recent rows separately).
+- **CI:** references regenerated on purpose (`93cf77c`; every changed PNG checked: `profile-hidden` gains the recent-row chevrons, the rest is sub-pixel noise); run `50830091431` green on `93cf77c` (checks + installer). PR 32.
+- **Waiting:** the user's look approval (R226: a look change), then merge PR 32.
 
 
 ## "More hidden names than before?" - 2026-12-18

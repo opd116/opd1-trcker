@@ -14,7 +14,7 @@ The texts the user pastes into the claude.ai Claude Code project for this reposi
 - **Context:** only `opd116/opd1-trcker`.
 - **Environment:** `opd1-trcker`. It already has the setup script: WebKitGTK and the other Linux build packages, `npm ci`, rustfmt and clippy, `cargo fetch`.
 - **Models (R229):**
-  - Threads: the newest Opus at **Medium** effort, its default. The levels do not mean the same on every model, so the earlier High does not carry over. Ask for High in the task itself for a hard bug or a risky change.
+  - Threads: the newest Opus at **Medium** effort, its default. The levels do not mean the same on every model, so the earlier High does not carry over. For a hard bug or a risky change, set it to High before that thread starts, then back.
   - Coordinator: the newest Opus. A Fable model leads many threads better, but on some plans it is billed as extra usage credits, so it stays the user's choice.
   - Keep "Continue threads automatically when usage limits reset" on.
 - **Memory:**
@@ -52,7 +52,7 @@ Every thread, before changing anything:
 
 How to work:
 - One thread = one focused task, on its own branch from the latest main. Never push to main.
-- Merging (R226): a change to what the tracker can know, or to its design or look, comes to me first with screenshots or a plain explanation, and waits for my yes. Every other fix merges by itself, through a pull request with a merge commit, once the simulator, the local checks and CI on its exact commit are green and the rules review has no open finding.
+- Merging (R226): these come to me first, with screenshots or a plain explanation, and wait for my yes: a change to what the tracker can know, a change to its design or look, a new feature, a new runtime dependency or a stack change. Every other fix merges by itself, through a pull request with a merge commit, once the simulator, the local checks and CI on its exact commit are green (the Windows build included) and the rules review has no open finding.
 - How much to test, when to measure, how to treat a reviewer's finding: follow "How to work" in CLAUDE.md (R229).
 - Keep me posted: the plan in a sentence or two before you start, then one short line when a major part starts, the plan changes or something slow runs.
 - Threads that run at the same time must not edit the same files. The coordinator splits the work so they don't collide. The docs (handoff, DECISIONS, requirements-raw) are updated by each thread for its own part; resolve their conflicts by keeping both sides.

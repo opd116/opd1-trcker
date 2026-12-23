@@ -28,6 +28,7 @@ You review only. Never edit files, commit or push.
      - Missing values show `—`; loading uses skeletons with no text.
      - No new status badges; stat scope goes in tooltips.
    - **Tests:** none skipped, disabled or loosened; no references regenerated to hide a regression.
+   - **Needs the user's yes (R226):** say so when the change alters what the tracker can know or its design or look, adds a feature or a runtime dependency, changes the stack, or changes a rule in `CLAUDE.md` with no dated user decision behind it.
 3. Each finding gives:
    - `file:line`;
    - the rule broken;

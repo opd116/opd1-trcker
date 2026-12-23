@@ -28,13 +28,19 @@ npm --prefix ui run sim
 - `sim` is the live-match simulator (R224, `docs/simulation.md`). Look at its screenshots in `ui/test-results/sim/shots/`.
 - A change to text files only (rules, docs) has no local test: CI and the rules review cover it.
 
-## 2. Commit and push
+## 2. Docs
+
+- `docs/handoff.md`: branch, what changed, verification, known failures, next task.
+- The user's new decisions go in `docs/requirements-raw.md` and `docs/DECISIONS.md`.
+- Write them before the last push: a commit after CI is a new head, and CI has to run again.
+
+## 3. Commit and push
 
 - Commit explicit paths only: `git add <new files>` then `git commit -m "<type>: <summary>" -- <paths>`.
 - Conventional message, push right away: `git push -u origin <branch>`.
 - Never commit secrets, tokens, real logs, personal paths or match data (the repo is public, R214).
 
-## 3. CI on the exact head (`.github/workflows/build.yml`)
+## 4. CI on the exact head (`.github/workflows/build.yml`)
 
 - A push runs `checks`: Rust, the whole Playwright suite with the 37 Compact references, and the simulator.
 - **Pixels changed on purpose** (a visible UI change): dispatch the baselines job, pull the commit it adds, and look at every changed PNG before trusting it.
@@ -45,30 +51,29 @@ npm --prefix ui run sim
 
   - It renders in the pinned image and commits `test(ui): establish approved Compact visual references` to the branch.
   - Adding or removing a reference? Change these three together: the `BASELINES` list in `ui/tests/visual-baseline.spec.ts`, the count guard (`-ne 37`), and the state list in the `baselines-commit` step.
-- **Installer:** dispatch with `inputs[update_baselines]=false`. A bot's commit starts no run by itself. The `build / installer` job uploads `OPD1-TRCKER-<version>-setup`; the link for the user is the run page, Artifacts section.
+- **Windows build and installer:** a push or a pull request runs on Linux only, where the Windows-only code is not compiled. Dispatch with `inputs[update_baselines]=false` on the finished branch (not needed when only text files changed). A bot's commit starts no run by itself. The `build / installer` job uploads `OPD1-TRCKER-<version>-setup`; the link for the user is the run page, Artifacts section.
 - **A failure:**
   1. Read the job log (`gh api repos/opd116/opd1-trcker/actions/jobs/<id>/logs`).
   2. Reproduce it, fix it, push.
   3. Never skip, disable or loosen a test. Make a flaky test load-robust by waiting for the real event.
 
-## 4. Docs
-
-- `docs/handoff.md`: commit, what changed, verification, known failures, next task.
-- The user's new decisions go in `docs/requirements-raw.md` and `docs/DECISIONS.md`.
-
 ## 5. Merge (R226)
 
-- **Waits for the user:** a change to what the tracker can know (what it reads, requests or learns about players), or to its design or look. Show it with screenshots or a plain explanation, and merge only after they say yes in their own words.
-- **Merges by itself:** every other fix or improvement, once all of these hold:
-  - the simulator, the local checks and CI on the exact head are green;
-  - the `rules-reviewer` agent has no open finding: each one is fixed, or dropped with the reason (`CLAUDE.md`, How to work).
-- Unsure which of the two it is? Then it waits for the user.
-- Merge through a pull request, with a merge commit, as the earlier ones were. The push to `main` builds the installer too.
+- **Waits for the user.** Show it with screenshots or a plain explanation, and merge only after they say yes in their own words:
+  - a change to what the tracker can know (what it reads, requests or learns about players);
+  - a change to its design or look, however small. Bringing the app back to its approved look (a cut letter, an overlap) is a fix, not a look change;
+  - a new feature, a new runtime dependency or a change of stack;
+  - a change to the user's rules that no dated decision of theirs covers.
+- **Merges by itself.** Every other fix or improvement, once both of these hold:
+  - the local list passed (step 1) and CI is green on the exact head, the Windows build included;
+  - the `rules-reviewer` agent, and for a large change the `deep-review` skill too, has no open finding: each one is fixed, or dropped with proof (`CLAUDE.md`, How to work).
+- Unsure which of the two it is, or a reviewer says it needs the user's yes? Then it waits for the user.
+- Merge through a pull request, with a merge commit, as the earlier ones were.
 
 ## 6. Report to the user (short Gulf Arabic, no jargon)
 
 - What changed, in plain words, and whether it is merged or waits for them.
 - The installer link.
 - A short list of what to test on Windows with VALORANT.
-- What is still weak, and what you could not check.
+- What is still weak, what you could not check, and any reviewer's finding you dropped and why.
 - Anything that still needs their decision.

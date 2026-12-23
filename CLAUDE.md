@@ -21,7 +21,7 @@ The name is spelled `OPD1 TRCKER` on purpose. Never "correct" it to TRACKER.
 | R207 | 2026-11-04 | superseded | Peak act-age subtitle; restored party brackets; initial metric color tables |
 | R208 | 2026-11-04 | active | Correct party reference: rounded vertical spine with small arrows into portraits |
 | R209 | 2026-11-04 | superseded (partial) | Solid party strokes; wider white thresholds; compact profile section order |
-| R210 | 2026-11-04 | active | Exact 6 metric colors & 5 continuous threshold arrays; Profile single vertical scroll (no 340px cap/scroll in RecentTable); measured layout in ProfileDrawer (no grid gaps, exact 12–20px Mates-to-Maps gap, deterministic left/right placement); unified .mlabel headings; review NSIS installer authorized (no auto-install/merge) |
+| R210 | 2026-11-04 | active | Exact 6 metric colors & 5 continuous threshold arrays; Profile single vertical scroll (no 340px cap/scroll in RecentTable); measured layout in ProfileDrawer (no grid gaps, exact 12–20px Mates-to-Maps gap, deterministic left/right placement); unified .mlabel headings; review NSIS installer authorized (no auto-install; merging now follows R226) |
 | R211 | 2026-11-04 | active | User approved the full Compact design; migrate active visual references to baselines/compact at both normal sizes and square Glance, retaining v2 history and unchanged quality gates; Windows remains the app target |
 | R212 | 2026-11-04 | active | Fixed window: exactly 700×860 normal and 420×420 Glance, not resizable or maximizable; Maximize button removed (supersedes R205's 680×760 minimum and resizable/maximizable) |
 | R213 | 2026-11-04 | active | ASCII fits by its real laid-out width (hidden twin, bisected font size, 8px floor) |
@@ -39,6 +39,7 @@ The name is spelled `OPD1 TRCKER` on purpose. Never "correct" it to TRACKER.
 | R225 | 2026-12-17 | active | Net RR = how far the rank moved (RR after the newest update less RR before the oldest), not the sum of Riot's per-match changes: Comp act card, session, History day pill |
 | R226 | 2026-12-17 | active | Changes to what the tracker can know or to its design/look go to the user first with screenshots; every other fix merges by itself once simulator, tests, CI and rules review pass |
 | R227 | 2026-12-21 | active | Another player's Recent matches open a small window over the profile laid out like the Live match: Live rows with party spines from the match's partyId, K · D · A only, profile owner marked; own matches and other entry points keep the full scoreboard |
+| R229 | 2026-12-23 | active | How Claude works (section below): tests for the change once and the full list once at the end, risky areas without a limit; measuring only for lightness work; reviewers' findings checked, not obeyed; short progress updates; marked-up pictures; two self-review rounds on screens. R226's merge rule is now also in the `ship` skill and the project text |
 
 
 ## Working with the user
@@ -50,7 +51,16 @@ The name is spelled `OPD1 TRCKER` on purpose. Never "correct" it to TRACKER.
 - Update `docs/handoff.md` directly before context gets long and at session end. Record the commit, work done, verification, known failures and next task. Keep `docs/requirements-raw.md` updated with new user decisions.
 - Resolve routine typography and spacing from the existing compact tokens and components. Ask the user only about product choices or visual changes that need a decision.
 - Every step is committed with a clear conventional message and pushed to the GitHub repo right away (2026-09-29). Commit explicit paths only (`git commit -m "…" -- <paths>`); never commit temporary design exports or root `*.zip`.
-- Repo files: README.md, CHANGELOG.md (Keep a Changelog; the release section is filled at release from `git log`), docs/ARCHITECTURE.md, docs/DECISIONS.md, docs/design-spec.md, AGENTS.md, LICENSE (proprietary), THIRD-PARTY-NOTICES.md, .editorconfig, .gitattributes, docs/claude-project.md (the claude.ai project's goal and instructions), `.claude/skills/ship` (checks, CI, installer, report), `.claude/skills/deep-review` (multi-agent review before a big merge), `.claude/agents/rules-reviewer.md` (quick rules check before a PR).
+- Repo files: README.md, CHANGELOG.md (Keep a Changelog; the release section is filled at release from `git log`), docs/ARCHITECTURE.md, docs/DECISIONS.md, docs/design-spec.md, AGENTS.md, LICENSE (proprietary), THIRD-PARTY-NOTICES.md, .editorconfig, .gitattributes, docs/claude-project.md (the claude.ai project's goal and instructions), `.claude/skills/ship` (checks, CI, installer, merge, report), `.claude/skills/deep-review` (multi-agent review before a big merge), `.claude/agents/rules-reviewer.md` (quick rules check before a PR).
+
+## How to work (R229, user 2026-12-23)
+
+- **Tests:** while working, run the tests for what you changed, once. Run the full list (the `ship` skill's, simulator included) once at the end. Run a passed test again only if the code it covers changed since. After a late fix, run what the fix touches; CI runs everything again on the exact commit.
+- **No limit on risky work:** database migrations, hidden names, Riot requests and tokens, and bugs that are hard to reproduce. Check those as much as they need.
+- **Measuring** is for lightness work (RAM, CPU, bundle size, requests), or when the user asks. Measure first, fix the biggest cause, keep the change only if the number is clearly better and the tests pass, and report before and after.
+- **Reviewers and other agents:** think for yourself. A finding or an objection is a claim to check, not an order: check it against the code and these rules, then fix it, or drop it with proof from the code and say so in the report. A wrong objection does not stop the work. One kind is never yours to drop: that the change needs the user's yes (R226). It waits for their answer.
+- **Updates:** before starting, tell the user the plan in a sentence or two. While working, one short line when a major part starts, the plan changes or something slow launches. At the end, say what is still weak and what you could not check (such as anything that needs the real Riot client).
+- **Pictures from the user:** what is not marked stays as it is. Say so when something in the picture does not match the app or these rules.
 
 ## Stack (decided, don't revisit without the user)
 
@@ -141,7 +151,7 @@ Match History, Settings (empty for now), Saved players with notes, Skins, ASCII 
 - Put extra detail behind hover tooltips instead of adding visible text.
 - Stat scope is not printed on screen (no "Last 5 comp" / "This Act" headings). Each stat's tooltip names its scope: K/D and HS% → "Last 5 competitive"; Win% → "This act · W · L · games"; last 5 → per-match tooltip. The Peak label `This Act` stays.
 - The `docs/refs/` screenshots are the *content* reference only. The user dislikes their fonts and number/label arrangement.
-- **Verify every screen before showing the user.** Render it at 700×860, 680×760 and (Live) Glance 420×420 in a headless browser, screenshot it, and check for overlap, clipping, and unwanted scrollbars.
+- **Verify every screen before showing the user.** Render it at 700×860, 680×760 and (Live) Glance 420×420 in a headless browser, screenshot it, and check for overlap, clipping, and unwanted scrollbars. Then look at it as a picky user would and fix what looks worst, two rounds at most, before showing it (R229).
 - Fonts are bundled locally (latin-subset woff2, only weights used). No runtime requests to Google Fonts or any CDN; images go through the Rust img cache (CSP stays strict).
 - The compact design has one theme (red accent `#d63743`, Barlow Semi Condensed 500/600/700 with Geist Mono for code); the v2 violet accent and the v8 options are gone (R189, R205).
 - **R211 visual acceptance:** The user explicitly approved the whole new Compact design after choosing it over the historical v2 comparison. Active snapshots live under `ui/tests/baselines/compact/` at 700×860, 680×760 and (Glance) 420×420, rendered in the pinned CI image. Root-level v2 snapshots are history, not current acceptance targets. Keep comparison tolerance and functional/privacy tests intact; missing required Compact snapshots fail rather than skip. Windows builds/tests remain mandatory even when other checks run on Linux.

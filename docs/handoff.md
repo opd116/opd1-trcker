@@ -1,4 +1,16 @@
-# Current handoff — 2026-12-21
+# Current handoff — 2026-12-23
+
+## How Claude works; one merge rule everywhere (R229) - 2026-12-23
+
+- **User request:** update the instructions from the claude.dev playbook of 2026-12-21 on the newest Opus. The user approved the list of additions and changes and left the details to Claude.
+- **Done (branch `claude/wizardly-bohr-cq58rf`), text files only:**
+  - `CLAUDE.md`: new section How to work (tests once and the full list once at the end, no limit on risky work, measuring only for lightness work, reviewers' findings checked instead of obeyed, short updates, marked-up pictures); two self-review rounds at most on screens.
+  - `ship` skill: the simulator joins the list, docs come before CI, and a Merge step follows R226 (it still said "merge only when the user says so"). The Windows build is now a condition for code changes: pushes and pull requests compile on Linux only. The user's yes, where it is needed, comes on top of the checks.
+  - `deep-review` skill: the `ship` list no longer runs after each fix. `rules-reviewer`: also says when a change needs the user's yes. `AGENTS.md`: the simulator, and what a merge requires.
+  - `docs/claude-project.md`: the same merge rule, where each text goes in Project settings, Threads at Medium effort, a State line that cannot go stale.
+- **Verification:** no code, test or CI file changed, so there was nothing to run locally and no Windows build is needed. CI on the pull request's head runs the whole list, the simulator included. The rules review ran two rounds and found gaps in the wording of the merge step; all were checked and fixed before the merge.
+- **PR 33 (R228) is still open:** a look change that waits for the user's yes. It adds lines at the same places in `CLAUDE.md`, `DECISIONS.md`, `requirements-raw.md` and this file, so whichever merges second keeps both sides. R228 is its number.
+- **Next (the user):** paste the new project instructions, set Threads to Medium in Project settings → General, answer PR 33.
 
 ## Small match window for another player's Recent matches (R227) - 2026-12-21
 

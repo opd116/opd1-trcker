@@ -59,15 +59,15 @@ npm --prefix ui run sim
 
 ## 5. Merge (R226)
 
-- **Waits for the user.** Show it with screenshots or a plain explanation, and merge only after they say yes in their own words:
+- **Every merge needs both:**
+  - the local list passed (step 1) and CI is green on the exact head, with the Windows build when code changed (step 4);
+  - the `rules-reviewer` agent, and for a large change the `deep-review` skill too, has no open finding: each one is fixed, or dropped with proof (`CLAUDE.md`, How to work).
+- **These also need the user's yes.** Show them with screenshots or a plain explanation, and merge only after they say yes in their own words. That answer also closes a reviewer's finding that it was needed.
   - a change to what the tracker can know (what it reads, requests or learns about players);
   - a change to its design or look, however small. Bringing the app back to its approved look (a cut letter, an overlap) is a fix, not a look change;
   - a new feature, a new runtime dependency or a change of stack;
   - a change to the user's rules that no dated decision of theirs covers.
-- **Merges by itself.** Every other fix or improvement, once both of these hold:
-  - the local list passed (step 1) and CI is green on the exact head, the Windows build included;
-  - the `rules-reviewer` agent, and for a large change the `deep-review` skill too, has no open finding: each one is fixed, or dropped with proof (`CLAUDE.md`, How to work).
-- Unsure which of the two it is, or a reviewer says it needs the user's yes? Then it waits for the user.
+- **Everything else merges by itself.** Unsure, or a reviewer says it needs the user's yes? Then it waits for the user.
 - Merge through a pull request, with a merge commit, as the earlier ones were.
 
 ## 6. Report to the user (short Gulf Arabic, no jargon)

@@ -52,7 +52,7 @@ Every thread, before changing anything:
 
 How to work:
 - One thread = one focused task, on its own branch from the latest main. Never push to main.
-- Merging (R226): these come to me first, with screenshots or a plain explanation, and wait for my yes: a change to what the tracker can know, a change to its design or look, a new feature, a new runtime dependency or a stack change. Every other fix merges by itself, through a pull request with a merge commit, once the simulator, the local checks and CI on its exact commit are green (the Windows build included) and the rules review has no open finding.
+- Merging (R226): these come to me first, with screenshots or a plain explanation, and wait for my yes: a change to what the tracker can know, a change to its design or look, a new feature, a new runtime dependency, a stack change, or a change to my rules that I haven't decided. Every other fix merges by itself. Both kinds merge through a pull request with a merge commit, and only once the simulator, the local checks and CI on the exact commit are green (the Windows build too when code changed) and the rules review has no open finding.
 - How much to test, when to measure, how to treat a reviewer's finding: follow "How to work" in CLAUDE.md (R229).
 - Keep me posted: the plan in a sentence or two before you start, then one short line when a major part starts, the plan changes or something slow runs.
 - Threads that run at the same time must not edit the same files. The coordinator splits the work so they don't collide. The docs (handoff, DECISIONS, requirements-raw) are updated by each thread for its own part; resolve their conflicts by keeping both sides.

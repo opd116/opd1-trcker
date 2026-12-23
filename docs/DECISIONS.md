@@ -1645,6 +1645,16 @@ Every ruling made while building OPD1 TRCKER, in number order (R1 to R176). Each
 - **Who:** the user; sizes and the owner mark's look are Claude's, from Live's tokens.
 - **Status:** active; the user approved the look (2026-12-21).
 
+### R229 - How Claude works: fewer repeated checks, independent judgement, one merge rule (2026-12-23)
+
+- **What:** a new `CLAUDE.md` section, How to work. (1) Tests: the ones for the change once while working, the full list once at the end; no limit for migrations, hidden names, Riot requests and tokens, and bugs that are hard to reproduce. (2) Measuring only for lightness work or on request: measure first, keep the change only if the number is clearly better, report before and after. (3) A finding or objection from a reviewer or another agent is checked against the code, not obeyed; one about hidden names, the public repo or the saved database is dropped only with proof. (4) The plan in a sentence or two before starting, short updates, and at the end what is weak or could not be checked. (5) In a marked-up picture, what is not marked stays as it is. The screen check before showing the user gets a limit of two self-review rounds.
+- **One merge rule:** the `ship` skill and the project text (`docs/claude-project.md`) still said "merge only when the user writes it", older than R226. Both now carry R226. The `ship` list gains the simulator, which R226 requires, and `deep-review` runs that list once after the last fix instead of after each one.
+- **Project settings (the user changes them by hand):** Threads at Medium effort instead of High, because the levels do not carry over between models and Medium is the default; the Coordinator stays on the newest Opus.
+- **Not taken from the article:** "do only what I asked and leave other work alone" (it would cancel the user's standing wish that Claude keeps fixing and improving by itself, R219 and R226) and "never benchmark unless asked" (lightness is priority #1, so lightness work is measured).
+- **Why:** the user asked to update his instructions from the claude.dev playbook of 2026-12-21 on the newest Opus, which checks its own work more and so takes longer when nothing says when to stop. He approved the list and left the details to Claude (2026-12-23).
+- **Cost:** fewer repeated local runs can let a late regression reach CI first; CI still runs the whole list on the exact commit before a merge.
+- **Status:** active.
+
 ## User decisions index
 
 Each row is a dated block of `docs/requirements-raw.md`, in file order. That file is the source of truth for the user's wishes; never reword it, only append supersession markers.
@@ -1681,3 +1691,4 @@ Each row is a dated block of `docs/requirements-raw.md`, in file order. That fil
 | 2026-12-15 | `2026-12-15 — محاكاة مباراة حية من الملفات المحفوظة (R224)` | A saved mechanism that tests the whole app as in a live match from the user's captures, used as they are; relied on instead of real use (R224). |
 | 2026-12-17 | `2026-12-17 — الدمج التلقائي وإيش يرجع للمستخدم (R226)` | Changes to what the tracker can know or to its look go to the user first with pictures; everything else merges by itself after the simulator, tests and CI pass; PR 29 merged (R226). |
 | 2026-12-21 | `2026-12-21 — مباريات اللاعب الأخيرة تفتح لوحة مصغرة (R227)` | Another player's Recent matches open the match in a small window laid out like the Live match: Live rows with parties, K, D and A only, the profile's owner marked (R227). |
+| 2026-12-23 | `2026-12-23 — طريقة شغل Claude وتوحيد قاعدة الدمج (R229)` | Instructions updated from the claude.dev playbook on the newest Opus: limits on repeated tests and self-review rounds, reviewers' findings checked instead of obeyed, short updates; the `ship` skill and the project text follow R226's merge rule (R229). |

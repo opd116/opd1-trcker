@@ -26,6 +26,7 @@ cargo test -p opd1-core -p opd1-riot -p opd1-trcker
 npm --prefix ui run test
 npm --prefix ui run check
 (cd ui && npx playwright test)
+npm --prefix ui run sim   # the live-match simulator, docs/simulation.md
 ```
 
 Playwright defaults to the 700×860 window; fit tests also cover 680×760 and the 420×420 Glance. Match its browser version to the pinned CI image; do not use old machine-specific browser symlink workarounds.
@@ -43,4 +44,5 @@ Only Windows with VALORANT can verify the real Riot client. Browser fixtures can
 - Do not weaken tests or regenerate screenshot baselines merely to make CI pass.
 - Publish a release only after its exact commit passes the required checks. An installer artifact alone is not a passing release.
 - Update `docs/handoff.md` directly at the end of a session; no slash command, plugin or skill installation is required.
-- Optional helpers in the repo: the `ship` skill (checks, CI, installer link, report), the `deep-review` skill (four reviewers plus a skeptic per finding, through the Workflow tool) and the `rules-reviewer` agent (a quick rules check before a pull request). The claude.ai project's texts live in `docs/claude-project.md`.
+- What merges by itself and what waits for the user: the `ship` skill, step 5 (R226). Before a merge the simulator and a rules review are required, and the Windows build when code changed.
+- Helpers in the repo: the `ship` skill (checks, CI, installer link, merge, report), the `deep-review` skill (four reviewers plus a skeptic per finding, through the Workflow tool) and the `rules-reviewer` agent (a quick rules check before a pull request). The claude.ai project's texts live in `docs/claude-project.md`.

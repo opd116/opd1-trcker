@@ -31,7 +31,7 @@
     style:left="{pos?.left ?? 0}px"
     style:top="{pos?.top ?? 0}px"
     style:opacity={pos ? 1 : 0}
-  >{#if view.kind === "img"}<div class="img-row"><img src={view.img} alt="" /><div class="img-col"><span class="img-head" style:color={view.color ?? "var(--text)"}>{view.head}</span><span class="img-sub">{view.sub}</span></div></div>{:else if view.kind === "kv"}<div class="kv-head">{view.head}</div><div class="kv">{#each view.rows as [k, v], i (i)}<span class="kv-k">{k}</span><span class="kv-v">{v}</span>{/each}</div>{:else if view.kind === "wl"}<div class="wl-row"><span class="w">{view.w}W</span><div class="bar"><div class="fill" style:width="{wlFill(view.w, view.l)}%"></div></div><span class="l">{view.l}L</span></div>{:else}{view.text}{/if}</div>
+  >{#if view.kind === "img"}<div class="img-row"><img src={view.img} alt="" /><div class="img-col"><span class="img-head" style:color={view.color ?? "var(--text)"}>{view.head}</span><span class="img-sub">{view.sub}</span></div></div>{:else if view.kind === "wl"}<div class="wl-row"><span class="w">{view.w}W</span><div class="bar"><div class="fill" style:width="{wlFill(view.w, view.l)}%"></div></div><span class="l">{view.l}L</span></div>{:else}{view.text}{/if}</div>
 {/if}
 
 <style>
@@ -80,29 +80,6 @@
 
   .img-sub {
     color: var(--text-2);
-  }
-
-  /* data-tip-kv */
-  .kv-head {
-    font-weight: 700;
-    font-size: 13.5px;
-    margin-bottom: 6px;
-  }
-
-  .kv {
-    display: grid;
-    grid-template-columns: auto auto;
-    column-gap: 18px;
-    row-gap: 3px;
-  }
-
-  .kv-k {
-    color: var(--text-muted);
-  }
-
-  .kv-v {
-    font-weight: 700;
-    text-align: right;
   }
 
   /* data-tip-wl */

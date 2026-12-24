@@ -1645,6 +1645,14 @@ Every ruling made while building OPD1 TRCKER, in number order (R1 to R176). Each
 - **Who:** the user; sizes and the owner mark's look are Claude's, from Live's tokens.
 - **Status:** active; the user approved the look (2026-12-21).
 
+### R228 - Written rules follow the app for Last 5, party tooltip and Peak; encounters tooltip follows the rule (2026-12-21)
+
+- **What:** four places where CLAUDE.md and the Live code disagreed. For three the app as it is wins and the old rule text is removed: (1) Last 5 is the streak arrow beside Win% (`↑2` / `↓3`, from 2 same results) with the last 5, oldest first, in its tooltip; no W / L / D squares or dashed slots; (2) the party tooltip is `Queued together` (confirmed) / `Probably queued together` (likely) plus the group's names, not `Party · likely` / `Party · confirmed`; (4) the Peak line reads `V26 A4 · 1mo ago` and `This act`. For (3) the rule wins and the app changes: the ⟲ encounters tooltip in Live and Glance is the plain line `1 with · 0 against` (was the title `Played before` over `With you` / `Against you` rows). The tooltip's key/value variant, used only there, is removed.
+- **Supersedes:** the CLAUDE.md wording of the Last 5 field, the party tooltip and the Peak example; the v2/v8 sections of `docs/design-spec.md` that say the same are history (R211, R217).
+- **Why:** the user's answer to the code-workshop findings (2026-12-21): the new things we built are enough, except number 3, which the app must follow.
+- **Who:** the user.
+- **Status:** active; the encounters tooltip is a look change, shown to the user with screenshots before merge (R226).
+
 ### R229 - How Claude works: fewer repeated checks, independent judgement, one merge rule (2026-12-23)
 
 - **What:** a new `CLAUDE.md` section, How to work. (1) Tests: the ones for the change once while working, the full list once at the end; no limit for migrations, hidden names, Riot requests and tokens, and bugs that are hard to reproduce. (2) Measuring only for lightness work or on request: measure first, keep the change only if the number is clearly better, report before and after. (3) A finding or objection from a reviewer or another agent is checked against the code, not obeyed: fixed, or dropped with proof and named in the report. A finding that the change needs the user's yes is never dropped. (4) The plan in a sentence or two before starting, short updates, and at the end what is weak or could not be checked. (5) In a marked-up picture, what is not marked stays as it is. The screen check before showing the user gets a limit of two self-review rounds.
@@ -1692,4 +1700,5 @@ Each row is a dated block of `docs/requirements-raw.md`, in file order. That fil
 | 2026-12-15 | `2026-12-15 — محاكاة مباراة حية من الملفات المحفوظة (R224)` | A saved mechanism that tests the whole app as in a live match from the user's captures, used as they are; relied on instead of real use (R224). |
 | 2026-12-17 | `2026-12-17 — الدمج التلقائي وإيش يرجع للمستخدم (R226)` | Changes to what the tracker can know or to its look go to the user first with pictures; everything else merges by itself after the simulator, tests and CI pass; PR 29 merged (R226). |
 | 2026-12-21 | `2026-12-21 — مباريات اللاعب الأخيرة تفتح لوحة مصغرة (R227)` | Another player's Recent matches open the match in a small window laid out like the Live match: Live rows with parties, K, D and A only, the profile's owner marked (R227). |
+| 2026-12-21 | `2026-12-21 — القواعد تتبع البرنامج، ما عدا تلميح المواجهات (R228)` | Rules for Last 5, the party tooltip and the Peak line now describe the app as it is; the encounters tooltip changes to `1 with · 0 against` (R228); all open PRs and stale branches closed. |
 | 2026-12-23 | `2026-12-23 — طريقة شغل Claude وتوحيد قاعدة الدمج (R229)` | Instructions updated from the claude.dev playbook on the newest Opus: limits on repeated tests and self-review rounds, reviewers' findings checked instead of obeyed, short updates; the `ship` skill and the project text follow R226's merge rule (R229). |

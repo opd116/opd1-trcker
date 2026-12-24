@@ -60,17 +60,6 @@ describe("tipView: the design's variants", () => {
     expect(tipView(attrs({ "data-tip-img": "x.png" }), "One", at)).toMatchObject({ color: null, head: "One", sub: "" });
   });
 
-  it("data-tip-kv: a title over key|value rows", () => {
-    expect(tipView(attrs({ "data-tip-kv": "" }), "Played before\nWith you|1\nAgainst you|3", at)).toMatchObject({
-      kind: "kv",
-      head: "Played before",
-      rows: [
-        ["With you", "1"],
-        ["Against you", "3"],
-      ],
-    });
-  });
-
   it("data-tip-wl: a W/L bar; a malformed one shows nothing", () => {
     expect(tipView(attrs({ "data-tip-wl": "31,22" }), "31 wins, 22 losses", at)).toMatchObject({ kind: "wl", w: 31, l: 22 });
     expect(tipView(attrs({ "data-tip-wl": "x,2" }), "t", at)).toBeNull();
@@ -135,8 +124,6 @@ describe("tip action", () => {
     const n = node();
     const a = tip(n as unknown as HTMLElement, { text: "Ascendant 2\n47 RR", img: "x.png", color: "#6ae2af" });
     expect(Object.fromEntries(n.attrs)).toEqual({ "data-tip": "Ascendant 2\n47 RR", "data-tip-img": "x.png", "data-tip-color": "#6ae2af" });
-    a.update({ kv: "Played before\nWith you|1" });
-    expect(Object.fromEntries(n.attrs)).toEqual({ "data-tip": "Played before\nWith you|1", "data-tip-kv": "" });
     a.update({ wl: [31, 22] });
     expect(Object.fromEntries(n.attrs)).toEqual({ "data-tip": "31 wins, 22 losses", "data-tip-wl": "31,22" });
     a.update({ wl: "3,4", text: "This act" });

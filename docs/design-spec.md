@@ -2,6 +2,8 @@
 
 > **v2 (R189, user 2026-10-22).** The v2 handoff `.superpowers/design/v2/TrackerApp.dc.html` (`v2:N` = its line N) replaces cd-v8 as the visual source of truth. Everything below §v2 describes the v8 build and is history except where §v2 points back to it (data rules, hidden names, tri-state fields). The v2 screens are built from the prototype directly; §v2 lists only what the prototype does not settle.
 
+> **R228 (user 2026-12-21).** Where this file describes Last 5 as W / L / D tiles with dashed slots, the party tooltip as `Party · likely` / `Party · confirmed`, or the Peak line without `ago`, it is history: `CLAUDE.md` holds the current wording.
+
 ## §v2 — the v2 build: gap-fills and data mapping
 
 - **Shell.** Title bar 36 px (`v2:97-114`), nav rail 76 px (`v2:116-139`) plus an About item under Settings (About has no markup in the prototype; it is built from the Settings card and row parts). The wordmark reads `OPD1 TRCKER`. Window 1280×800 default, 1180×760 minimum, Glance 420 wide (R190).

@@ -304,7 +304,7 @@ export function rowView(c: PlayerCard, i: number, list: readonly PlayerCard[], c
     smurf,
     met: enc
       ? {
-          tip: `Played before\nWith you|${enc.with}\nAgainst you|${enc.against}`,
+          tip: `${enc.with} with · ${enc.against} against`,
           aria: `Played before: ${enc.with} with you, ${enc.against} against you`,
         }
       : null,
